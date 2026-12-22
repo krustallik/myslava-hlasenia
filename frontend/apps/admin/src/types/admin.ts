@@ -113,19 +113,6 @@ export interface ImportConfirmResult {
   totalRows: number;
 }
 
-export interface EmailVerificationSetting {
-  enabled: boolean;
-  /** Without a mail server set on the server the switch can only be turned off. */
-  mailConfigured: boolean;
-}
-
-export interface AusemioForwardingSetting {
-  enabled: boolean;
-  /** The server itself permits real sending (`AUSEMIO_LIVE_CONFIRM`). Without it the switch cannot be turned on. */
-  allowed: boolean;
-  target: string;
-}
-
 export interface AdminActivityLog {
   id: number;
   action: string;
@@ -192,46 +179,6 @@ export interface ImportBatchRow {
 export interface ImportBatchRowPage {
   items: ImportBatchRow[];
   nextCursor: number | null;
-}
-
-export interface IntegrationLog {
-  id: number;
-  reference_code: string | null;
-  integration_type: string;
-  status: string;
-  error_message: string | null;
-  created_at: string;
-}
-
-export interface FaultReportHistoryRow {
-  id: string;
-  submitted_at: string;
-  service_code: 2;
-  fault_type_code: string | null;
-  light_point_id: number | null;
-  /** Null once the lamp is deleted. */
-  inventory_number: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  automatic_notes: string[];
-  /** Null when the report was not sent to the city system. */
-  delivery_status: 'sent' | 'unconfirmed' | null;
-  /** Stands in the text of the report in AUSEMIO as well. */
-  delivery_code: string | null;
-}
-
-export interface FaultReportHistoryPage {
-  items: FaultReportHistoryRow[];
-  total: number;
-  pagination?: { page: number; limit: number; total: number; totalPages: number };
-}
-
-export interface AdminDashboardOverview {
-  inventoryTotal: number;
-  reports24h: number;
-  reports7d: number;
-  reports30d: number;
-  recent: FaultReportHistoryRow[];
 }
 
 export function mapAdminStreetLight(row: AdminStreetLightRow): AdminStreetLight {

@@ -65,7 +65,7 @@ interface SessionOptions {
 }
 
 /** Sends a request; when the session has expired, renews it and tries once more. */
-export async function sendWithSession(
+async function sendWithSession(
   path: string,
   init: RequestInit = {},
   { silent = false }: SessionOptions = {},
@@ -78,7 +78,7 @@ export async function sendWithSession(
   throw new AdminApiError(SESSION_EXPIRED, 401);
 }
 
-export async function readAnswer<T>(response: Response): Promise<T> {
+async function readAnswer<T>(response: Response): Promise<T> {
   let body: ApiResponse<T> & { message?: string; code?: string; details?: unknown };
   try {
     body = await response.json();
@@ -97,17 +97,30 @@ export async function readAnswer<T>(response: Response): Promise<T> {
   return ('success' in body && body.success && 'data' in body ? body.data : body) as T;
 }
 
-function jsonRequest(method: string, body: unknown): RequestInit {
+export function jsonRequest(method: string, body: unknown): RequestInit {
   return { method, body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } };
+}
+
+/** A file the session is needed for: a photograph or an export. */
+export async function readBlob(path: string, init?: RequestInit): Promise<Blob> {
+  return (await sendForFile(path, init)).blob();
+}
+
+export async function sendForFile(path: string, init?: RequestInit): Promise<Response> {
+  const response = await sendWithSession(path, init);
+  if (!response.ok) await readAnswer(response);
+  return response;
 }
 
 export const http = {
   get: async <T>(path: string, options: SessionOptions & { signal?: AbortSignal } = {}): Promise<T> =>
     readAnswer<T>(await sendWithSession(path, { signal: options.signal }, options)),
-  post: async <T>(path: string, body: unknown): Promise<T> =>
-    readAnswer<T>(await sendWithSession(path, jsonRequest('POST', body))),
+  post: async <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
+    readAnswer<T>(await sendWithSession(path, { ...jsonRequest('POST', body), signal })),
   put: async <T>(path: string, body: unknown): Promise<T> =>
     readAnswer<T>(await sendWithSession(path, jsonRequest('PUT', body))),
+  patch: async <T>(path: string, body: unknown): Promise<T> =>
+    readAnswer<T>(await sendWithSession(path, jsonRequest('PATCH', body))),
   delete: async <T>(path: string): Promise<T> => readAnswer<T>(await sendWithSession(path, { method: 'DELETE' })),
   upload: async <T>(path: string, form: FormData): Promise<T> =>
     readAnswer<T>(await sendWithSession(path, { method: 'POST', body: form })),

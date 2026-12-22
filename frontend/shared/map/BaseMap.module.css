@@ -1,0 +1,61 @@
+.map {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  background: #deddd7;
+  font: inherit;
+}
+
+.map[data-theme='dark'] {
+  background: #1c2126;
+}
+
+/* Only the picture of the map is darkened; markers, buttons and texts keep their colours. */
+.map[data-darkened='true'] :global(.leaflet-tile) {
+  filter: brightness(0.68) saturate(0.6) invert(0.86) hue-rotate(180deg);
+}
+
+.outside {
+  fill: #2f3a45;
+  fill-opacity: 0.4;
+}
+
+.map[data-theme='dark'] .outside {
+  fill: #000;
+  fill-opacity: 0.55;
+}
+
+.border {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 3;
+  stroke-opacity: 0.85;
+}
+
+.map :global(.leaflet-bar a) {
+  width: 2.75rem;
+  height: 2.75rem;
+  line-height: 2.75rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom-color: var(--color-border);
+}
+
+.map :global(.leaflet-bar a.leaflet-disabled) {
+  color: var(--color-muted);
+}
+
+.map :global(.leaflet-control-attribution) {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+}
+
+.map :global(.leaflet-control-attribution a) {
+  color: var(--color-primary);
+}
+
+.map :global(.leaflet-bar a:focus-visible),
+.map:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}

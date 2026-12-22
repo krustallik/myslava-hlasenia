@@ -1,5 +1,5 @@
 {
-  "name": "public-lighting-quality-checks",
+  "name": "myslava-hlasenia-quality-checks",
   "description": "Checks of the code itself. The two applications have their own packages in backend/ and frontend/.",
   "private": true,
   "type": "module",

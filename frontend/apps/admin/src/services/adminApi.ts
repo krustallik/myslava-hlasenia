@@ -1,25 +1,33 @@
 import type {
   AdminAccount,
-  AdminDashboardOverview,
   AdminStreetLightRow,
   AdminUser,
-  AusemioForwardingSetting,
-  EmailVerificationSetting,
-  FaultReportHistoryPage,
   ImportBatchHistoryPage,
   ImportBatchLog,
   ImportBatchRowPage,
   ImportColumnMapping,
   ImportConfirmResult,
   ImportPreview,
-  IntegrationLog,
   PaginatedAdminActivityLogs,
   PaginatedInventoryAuditLogs,
   PaginatedStreetLights,
   StreetLightsListParams,
 } from '@admin/types/admin';
-import { buildQuery, http } from './adminHttp';
-import { downloadExport, type ExportFormat } from './downloadExport';
+import type {
+  DashboardOverview,
+  ReportChange,
+  ReportDetail,
+  ReportFilters,
+  ReportPage,
+  ReportPoint,
+  ReportQuery,
+  RetentionSetting,
+} from '@admin/types/reports';
+import type { Area } from '@shared/map/area';
+import { buildQuery, http, jsonRequest, readBlob } from './adminHttp';
+import { downloadFile } from './downloadFile';
+
+export type ExportFormat = 'csv' | 'json' | 'geojson';
 
 interface PageParams {
   page?: number;
@@ -32,7 +40,7 @@ interface LampFields {
   longitude: number;
 }
 
-const lampBody = ({ inventoryNumber, latitude, longitude }: Partial<LampFields>) => ({
+const lampBody = ({ inventoryNumber, latitude, longitude }: LampFields) => ({
   inventory_number: inventoryNumber,
   latitude,
   longitude,
@@ -57,11 +65,12 @@ export const adminApi = {
     ),
   getStreetLight: (id: number) => http.get<AdminStreetLightRow>(`/admin/street-lights/${id}`),
   createStreetLight: (lamp: LampFields) => http.post<AdminStreetLightRow>('/admin/street-lights', lampBody(lamp)),
-  updateStreetLight: (id: number, lamp: Partial<LampFields>) =>
-    http.put<AdminStreetLightRow>(`/admin/street-lights/${id}`, lampBody(lamp)),
+  /** `updatedAt` is the state the change was based on; the server refuses to overwrite a newer one. */
+  updateStreetLight: (id: number, lamp: LampFields, updatedAt: string) =>
+    http.put<AdminStreetLightRow>(`/admin/street-lights/${id}`, { ...lampBody(lamp), updated_at: updatedAt }),
   deleteStreetLight: (id: number) => http.delete<{ message: string }>(`/admin/street-lights/${id}`),
   exportStreetLights: (format: ExportFormat, { search }: Pick<StreetLightsListParams, 'search'> = {}) =>
-    downloadExport(`/admin/street-lights/export${buildQuery({ format, search })}`, format),
+    downloadFile(`/admin/street-lights/export${buildQuery({ format, search })}`, `street-lights.${format}`),
 
   importPreview: (file: File, columns?: ImportColumnMapping) => {
     const form = new FormData();
@@ -79,12 +88,8 @@ export const adminApi = {
   getImportRows: (id: number, params: PageParams & { outcome?: string; cursor?: number } = {}) =>
     http.get<ImportBatchRowPage>(`/admin/street-lights/imports/${id}/rows${buildQuery({ ...params })}`),
 
-  getEmailVerificationSetting: () => http.get<EmailVerificationSetting>('/admin/settings/email-verification'),
-  setEmailVerificationSetting: (enabled: boolean) =>
-    http.put<EmailVerificationSetting>('/admin/settings/email-verification', { enabled }),
-  getAusemioForwardingSetting: () => http.get<AusemioForwardingSetting>('/admin/settings/ausemio-forwarding'),
-  setAusemioForwardingSetting: (enabled: boolean, confirmation?: string) =>
-    http.put<AusemioForwardingSetting>('/admin/settings/ausemio-forwarding', { enabled, confirmation }),
+  getRetention: () => http.get<RetentionSetting>('/admin/settings/retention'),
+  setRetention: (days: number) => http.put<RetentionSetting>('/admin/settings/retention', { days }),
 
   getActivityLogs: (params: PageParams = {}) =>
     http.get<PaginatedAdminActivityLogs>(`/admin/logs/activity${buildQuery({ ...params })}`),
@@ -92,9 +97,23 @@ export const adminApi = {
     http.get<PaginatedInventoryAuditLogs>(`/admin/logs/inventory${buildQuery({ ...params })}`),
   getImportBatches: (params: PageParams = {}) =>
     http.get<ImportBatchHistoryPage>(`/admin/logs/imports${buildQuery({ ...params })}`),
-  getIntegrationLogs: () => http.get<IntegrationLog[]>('/admin/logs/integration'),
 
-  getDashboardOverview: () => http.get<AdminDashboardOverview>('/admin/reports/overview'),
-  getFaultReportHistory: (params: PageParams = {}) =>
-    http.get<FaultReportHistoryPage>(`/admin/reports/history${buildQuery({ ...params })}`),
+  getArea: async (): Promise<Area> => (await http.get<{ area: Area }>('/site')).area,
+  getDashboardOverview: () => http.get<DashboardOverview>('/admin/reports/overview'),
+  // The filters may hold a name or an e-mail, so they travel in the body and never in an address.
+  searchReports: (query: ReportQuery, signal?: AbortSignal) =>
+    http.post<ReportPage>('/admin/reports/search', query, signal),
+  getReportPoints: (filters: ReportFilters, signal?: AbortSignal) =>
+    http.post<ReportPoint[]>('/admin/reports/map', filters, signal),
+  exportReports: (filters: ReportFilters) =>
+    downloadFile('/admin/reports/export', 'hlasenia.csv', jsonRequest('POST', filters)),
+  getReport: (id: number) => http.get<ReportDetail>(`/admin/reports/${id}`),
+  changeReport: (id: number, change: ReportChange) => http.patch<ReportDetail>(`/admin/reports/${id}`, change),
+  deleteReport: (id: number) => http.delete<null>(`/admin/reports/${id}`),
+  getReportPhoto: (id: number, photoId: string, size: 'small' | 'full') =>
+    readBlob(`/admin/reports/${id}/photos/${photoId}${size === 'small' ? '?size=small' : ''}`),
+  publishReportPhoto: (id: number, photoId: string, isPublic: boolean) =>
+    http.put<ReportDetail>(`/admin/reports/${id}/photos/${photoId}`, { isPublic }),
+  exportPersonalData: (id: number) => downloadFile(`/admin/reports/${id}/personal-data`, `hlasenie-${id}.json`),
+  removePersonalData: (id: number) => http.delete<ReportDetail>(`/admin/reports/${id}/personal-data`),
 };

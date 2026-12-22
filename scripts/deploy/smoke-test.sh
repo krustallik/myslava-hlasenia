@@ -2,7 +2,7 @@
 # Releases into a throwaway stack with generated passwords and checks that both sites answer. Removes it at the end.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-name=lighting-smoke
+name=myslava-smoke
 work="$(mktemp -d)"
 if command -v cygpath >/dev/null; then work="$(cygpath -m "$work")"; fi
 env_file="$work/.env"
@@ -19,7 +19,7 @@ trap cleanup EXIT
 
 secret() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
 sed -e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$name/" -e "s/^PROXY_NETWORK=.*/PROXY_NETWORK=$name-proxy/" \
-  -e 's/172\.30\.0\./172.30.199./' -e "s|^BACKUP_DIR=.*|BACKUP_DIR=$work/backups|" .env.production.example | while IFS= read -r line; do
+  -e 's/172\.30\.1\./172.30.198./' -e "s|^BACKUP_DIR=.*|BACKUP_DIR=$work/backups|" .env.production.example | while IFS= read -r line; do
   case "$line" in
     DB_*PASSWORD=|JWT_SECRET=) echo "$line$(secret)" ;;
     *) echo "$line" ;;
@@ -38,43 +38,67 @@ expect() {
   [[ "$got" == "$wanted" ]] || { echo "Expected $wanted." >&2; exit 1; }
 }
 expect 200 "$PUBLIC_HOST" /map
-expect 200 "$PUBLIC_HOST" /api/light-points
+expect 200 "$PUBLIC_HOST" /api/lamps
+expect 200 "$PUBLIC_HOST" /api/site
 expect 403 "$PUBLIC_HOST" /api/admin/street-lights
 expect 200 "$ADMIN_HOST" /login
 expect 401 "$ADMIN_HOST" /api/admin/street-lights
-expect 403 "$ADMIN_HOST" /api/light-points
+expect 200 "$ADMIN_HOST" /api/site
+expect 401 "$ADMIN_HOST" /api/admin/reports/overview
+expect 403 "$ADMIN_HOST" /api/lamps
 expect 404 unknown.example /
 
 echo "Search engines get full addresses of the public pages and stay out of the admin."
 page() { compose exec -T web curl -s -i -H "Host: $1" "http://$name-web:8080$2"; }
-for path in / /ako-nahlasit-poruchu /how-to-report-a-fault; do
-  page "$PUBLIC_HOST" "$path" | grep -q "rel=\"canonical\" href=\"https://$PUBLIC_HOST$path\""
-  page "$PUBLIC_HOST" /sitemap.xml | grep -q "<loc>https://$PUBLIC_HOST$path</loc>"
-done
+page "$PUBLIC_HOST" /map | grep -q "rel=\"canonical\" href=\"https://$PUBLIC_HOST/\""
+for path in /map /info; do page "$PUBLIC_HOST" /sitemap.xml | grep -q "<loc>https://$PUBLIC_HOST$path</loc>"; done
 page "$PUBLIC_HOST" /robots.txt | grep -q "Sitemap: https://$PUBLIC_HOST/sitemap.xml"
 if page "$PUBLIC_HOST" / | grep -qi '^X-Robots-Tag'; then exit 1; fi
-page "$PUBLIC_HOST" '/report?step=1' | grep -qi '^X-Robots-Tag: noindex'
+page "$PUBLIC_HOST" '/report?lamp=1' | grep -qi '^X-Robots-Tag: noindex'
+page "$PUBLIC_HOST" /moje | grep -qi '^X-Robots-Tag: noindex'
 page "$ADMIN_HOST" /login | grep -qi '^X-Robots-Tag: noindex'
 
-echo "A deleted lamp comes back from the copy made before an update."
 sql() { compose exec -T db psql -v ON_ERROR_STOP=1 -qAt -U postgres -d "$DB_NAME" -c "$1"; }
-sql "INSERT INTO light_points (inventory_number, geom) VALUES ('SMOKE-1', ST_SetSRID(ST_MakePoint(21.26, 48.72), 4326))"
+sql "INSERT INTO light_points (inventory_number, geom) VALUES ('SMOKE-1', ST_SetSRID(ST_MakePoint(21.2, 48.71), 4326))"
 backups() { compose run --rm -T --entrypoint sh backup -c "cd /backups && $1"; }
+
+echo "A resident sends a report through both servers and follows it with a secret link."
+token() { printf '%s%042d' "$1" 0; }
+send_report() { # <number>
+  compose exec -T web curl -sf -H "Host: $PUBLIC_HOST" "http://$name-web:8080/api/reports" \
+    -F kind=disorder -F category=dump -F latitude=48.71 -F longitude=21.2 -F "description=Smoke $1" \
+    -F phone=+421900000000 -F email=smoke@example.test -F "consentVersion=$consent" -F locale=sk \
+    -F "attemptId=00000000-0000-4000-8000-00000000000$1" -F "trackingToken=$(token "$1")" >/dev/null
+}
+my_report() { # <number> <path> [curl options]
+  compose exec -T web curl -s -H "Host: $PUBLIC_HOST" -H "X-Report-Token: $(token "$1")" "${@:3}" "http://$name-web:8080/api/my-report$2"
+}
+consent="$(sed -nE "s/.*CONSENT_VERSION = '([^']+)'.*/\1/p" frontend/apps/public/src/config/office.ts)"
+send_report 1
+send_report 2
+my_report 1 "" | grep -q smoke@example.test
+page "$PUBLIC_HOST" '/api/disorders?period=month' | grep -q '"category":"dump"'
+if page "$PUBLIC_HOST" '/api/disorders?period=month' | grep -q -e 'Smoke 1' -e smoke@example.test; then exit 1; fi
+
+echo "A deleted lamp comes back from the copy made before an update, erased personal data does not."
 backups "touch -d '2 years ago' daily-old.dump lamps-2020-01-01-000000.csv"
 copy="$(scripts/deploy/release.sh "$env_file" | sed -n 's/^Copy of the database: //p')"
 sql "DELETE FROM light_points"
+my_report 1 /personal-data -X DELETE >/dev/null
 ENV_FILE="$env_file" scripts/deploy/restore.sh "$copy" < /dev/null
 [[ "$(sql "SELECT string_agg(inventory_number, ',') FROM light_points")" == SMOKE-1 ]]
-expect 200 "$PUBLIC_HOST" /api/light-points
+[[ "$(sql "SELECT string_agg(coalesce(contact_email, '-') || coalesce(description, '-'), ' ' ORDER BY id) FROM reports")" \
+  == "-- smoke@example.testSmoke 2" ]]
+expect 200 "$PUBLIC_HOST" /api/lamps
 copies="$(ENV_FILE="$env_file" scripts/deploy/restore.sh)"
 for reason in daily before-update before-restore; do grep -q " $reason-.*\.dump" <<< "$copies"; done
 
 echo "The lamps have a copy of their own: one for each change, and no age deletes it."
 [[ "$(backups 'ls daily-old.dump lamps-*.csv 2>/dev/null' | wc -l)" == 2 ]]
-[[ "$(backups 'tail -n +2 "$(ls lamps-*.csv | tail -n 1)"')" == SMOKE-1,48.72,21.26 ]]
-sql "UPDATE light_points SET geom = ST_SetSRID(ST_MakePoint(21.27, 48.73), 4326)"
+[[ "$(backups 'tail -n +2 "$(ls lamps-*.csv | tail -n 1)"')" == SMOKE-1,48.71,21.2 ]]
+sql "UPDATE light_points SET geom = ST_SetSRID(ST_MakePoint(21.201, 48.711), 4326)"
 for _ in {1..30}; do
-  [[ "$(backups 'tail -n +2 "$(ls lamps-*.csv | tail -n 1)"')" != SMOKE-1,48.73,21.27 ]] || break
+  [[ "$(backups 'tail -n +2 "$(ls lamps-*.csv | tail -n 1)"')" != SMOKE-1,48.711,21.201 ]] || break
   sleep 1
 done
 [[ "$(backups 'ls lamps-*.csv' | wc -l)" == 3 ]]

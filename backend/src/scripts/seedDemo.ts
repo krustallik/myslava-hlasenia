@@ -73,8 +73,10 @@ async function seedDemo(): Promise<string> {
   const { rows: lamps } = await pool.query<{ id: number }>('SELECT id FROM light_points ORDER BY id LIMIT 6');
   for (const [index, lamp] of lamps.entries()) await addReport('lamp', index, places[index], lamp.id);
   for (let index = 0; index < 16; index += 1) {
-    const { latitude, longitude } = places[(index * 7) % places.length];
-    await addReport('disorder', index, { latitude: latitude + 0.0004, longitude }, null);
+    // Beside a lamp, not on it.
+    const lamp = places[(index * 7) % places.length];
+    const beside = { ...lamp, latitude: lamp.latitude + 0.0004 };
+    await addReport('disorder', index, isInArea(beside) ? beside : lamp, null);
   }
 
   const password = randomBytes(12).toString('base64url');

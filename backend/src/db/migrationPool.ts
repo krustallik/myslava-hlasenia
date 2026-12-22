@@ -6,8 +6,8 @@ export function createMigrationPool(env: Env = process.env): pg.Pool {
   const production = env.NODE_ENV === 'production';
   const prefix = production ? 'MIGRATION_DB_' : 'DB_';
   const user = required(env, `${prefix}USER`);
-  if (production && user !== 'lighting_migrator') {
-    throw new Error('MIGRATION_DB_USER must be the lighting_migrator role.');
+  if (production && user !== 'myslava_migrator') {
+    throw new Error('MIGRATION_DB_USER must be the myslava_migrator role.');
   }
   return new pg.Pool({
     host: required(env, `${prefix}HOST`),

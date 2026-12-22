@@ -25,15 +25,12 @@ const { api } = vi.hoisted(() => ({
     importConfirm: vi.fn(),
     getImportStatus: vi.fn(),
     getImportRows: vi.fn(),
-    getEmailVerificationSetting: vi.fn(),
-    setEmailVerificationSetting: vi.fn(),
-    getAusemioForwardingSetting: vi.fn(async () => ({ enabled: false, allowed: false, target: '' })),
-    setAusemioForwardingSetting: vi.fn(),
+    getRetention: vi.fn(),
+    getArea: vi.fn(),
     getInventoryAuditLogs: vi.fn(),
     getActivityLogs: vi.fn(),
     getImportBatches: vi.fn(),
-    getIntegrationLogs: vi.fn(),
-    getFaultReportHistory: vi.fn(),
+    searchReports: vi.fn(),
     getDashboardOverview: vi.fn(),
   },
 }));
@@ -85,7 +82,7 @@ function CurrentUrl({ onChange }: { onChange: (url: string) => void }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  localStorage.removeItem('plfr-admin-theme');
+  localStorage.removeItem('myslava-admin-theme');
   api.me.mockResolvedValue(admin);
   api.login.mockResolvedValue(admin);
   api.logout.mockResolvedValue({ message: 'ok' });
@@ -136,19 +133,19 @@ beforeEach(() => {
     pagination: { page: 1, limit: 25, totalPages: 1 },
     summary: { toCreate: 1, toUpdate: 0, unchanged: 0, skipped: 0, errors: 0 },
   });
-  api.getEmailVerificationSetting.mockResolvedValue({ enabled: false, mailConfigured: true });
-  api.setEmailVerificationSetting.mockResolvedValue({ enabled: true, mailConfigured: true });
+  api.getRetention.mockResolvedValue({ days: 180, min: 30, max: 365, limitDays: 730 });
+  api.getArea.mockResolvedValue(null);
   api.getActivityLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
   api.getInventoryAuditLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
   api.getImportBatches.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0, page: 1, totalPages: 1 });
-  api.getIntegrationLogs.mockResolvedValue([]);
   api.listAdminAccounts.mockResolvedValue([{ ...admin, createdAt: '2026-10-01T10:00:00.000Z' }]);
-  api.getFaultReportHistory.mockResolvedValue({ items: [], total: 0 });
+  api.searchReports.mockResolvedValue({ items: [], total: 0, page: 1, limit: 25 });
   api.getDashboardOverview.mockResolvedValue({
-    inventoryTotal: 1,
-    reports24h: 0,
-    reports7d: 0,
-    reports30d: 0,
+    lamps: 1,
+    newReports: 0,
+    inProgress: 0,
+    lampMonth: 0,
+    disorderMonth: 0,
     recent: [],
   });
 });
@@ -157,7 +154,7 @@ describe('separated admin application', () => {
   it('opens the protected dashboard at the root of the admin site', async () => {
     renderAdmin('/');
 
-    expect(await screen.findByRole('heading', { name: 'Prehľad verejného osvetlenia' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Prehľad' })).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Prehľad' }).getAttribute('aria-current')).toBe('page');
     expect(
@@ -194,7 +191,7 @@ describe('separated admin application', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Prehľad verejného osvetlenia' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Prehľad' })).toBeTruthy();
     expect(onPathChange).toHaveBeenCalledWith('/');
   });
 
@@ -385,7 +382,7 @@ describe('separated admin application', () => {
     ).toBe('none');
   });
 
-  it('triggers export, redirects the legacy settings route, and loads logs through the admin client', async () => {
+  it('triggers export and loads logs through the admin client', async () => {
     const user = userEvent.setup();
     const inventory = renderAdmin('/street-lights');
     expect(await screen.findByText('SYNTHETIC-31')).toBeTruthy();
@@ -394,16 +391,10 @@ describe('separated admin application', () => {
     expect(api.exportStreetLights).toHaveBeenCalledWith('csv', expect.any(Object));
     inventory.unmount();
 
-    const settings = renderAdmin('/settings');
-    expect(await screen.findByRole('heading', { name: 'Prehľad verejného osvetlenia' })).toBeTruthy();
-    expect(await screen.findByRole('checkbox', { name: /Overovať e-mail/ })).toBeTruthy();
-    settings.unmount();
-
     renderAdmin('/logs');
     expect(await screen.findByRole('heading', { name: 'Záznamy' })).toBeTruthy();
     await waitFor(() => expect(api.getActivityLogs).toHaveBeenCalled());
     expect(api.getInventoryAuditLogs).not.toHaveBeenCalled();
-    expect(screen.queryByRole('heading', { name: 'Integrácia' })).toBeNull();
   });
 
   it('clamps an out-of-range generic page in an import-log deep link and reloads that page', async () => {
@@ -478,7 +469,7 @@ describe('separated admin application', () => {
     await user.keyboard('{ArrowRight}');
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Importy' }));
     await user.keyboard('{End}');
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Odoslané do AUSEMIO' }));
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Importy' }));
     await user.keyboard('{Home}');
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Admin aktivity' }));
     expect(screen.getByRole('tab', { name: 'Admin aktivity' }).getAttribute('aria-selected')).toBe('true');
@@ -490,7 +481,7 @@ describe('separated admin application', () => {
     const toggle = await screen.findByRole('button', { name: /Prepnúť na tmavý režim|Prepnúť na svetlý režim/ });
     const expected = toggle.getAttribute('aria-label') === 'Prepnúť na tmavý režim' ? 'dark' : 'light';
     await user.click(toggle);
-    await waitFor(() => expect(localStorage.getItem('plfr-admin-theme')).toBe(expected));
+    await waitFor(() => expect(localStorage.getItem('myslava-admin-theme')).toBe(expected));
     expect(document.documentElement.dataset.theme).toBe(expected);
   });
 
@@ -507,63 +498,7 @@ describe('separated admin application', () => {
     );
   });
 
-  it('keeps old import, statistics and settings links working by sending them to the merged pages', async () => {
-    const statistics = renderAdmin('/statistics');
-    expect(await screen.findByRole('heading', { name: /Svetelné body \(1\)/ })).toBeTruthy();
-    statistics.unmount();
-
-    renderAdmin('/import');
-    expect(await screen.findByRole('heading', { name: 'Prehľad verejného osvetlenia' })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Import svetelných bodov' })).toBeTruthy();
-    const navigation = within(screen.getByRole('navigation'));
-    expect(navigation.queryByRole('link', { name: 'Import' })).toBeNull();
-    expect(navigation.queryByRole('link', { name: 'Štatistiky hlásení' })).toBeNull();
-  });
-
-  it('lets the admin switch e-mail verification on from the dashboard', async () => {
-    const user = userEvent.setup();
-    renderAdmin('/');
-    const toggle = (await screen.findByRole('checkbox', { name: /Overovať e-mail/ })) as HTMLInputElement;
-    expect(toggle.checked).toBe(false);
-    await user.click(toggle);
-    await waitFor(() => expect(api.setEmailVerificationSetting).toHaveBeenCalledWith(true));
-  });
-
-  it('shows operator metadata and automatic notes without citizen text or contact data', async () => {
-    api.getFaultReportHistory.mockResolvedValue({
-      items: [
-        {
-          id: 'history-1',
-          submitted_at: '2026-10-25T10:00:00.000Z',
-          service_code: 2,
-          fault_type_code: 'Q1',
-          light_point_id: 31,
-          inventory_number: 'SYNTHETIC-31',
-          latitude: 48.7164,
-          longitude: 21.2611,
-          // A server that leaked them must still not get them on the screen.
-          description: 'private user description',
-          email: 'resident@example.test',
-          phone: 'synthetic-phone',
-          automatic_notes: ['2 predchádzajúcich hlásení na evidovanom svietidle #31 za posledné 3 dni.'],
-        },
-      ],
-      total: 1,
-    });
-    renderAdmin('/reports');
-
-    expect(await screen.findByRole('heading', { name: 'Hlásenia porúch' })).toBeTruthy();
-    expect(
-      await screen.findByText('2 predchádzajúcich hlásení na evidovanom svietidle #31 za posledné 3 dni.'),
-    ).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'Čas' })).toBeTruthy();
-    expect(screen.getByText('25. 10. 2026, 11:00:00')).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: 'SYNTHETIC-31' })).toHaveLength(2);
-    expect(document.body.textContent).not.toMatch(/private user description|resident@example\.test|synthetic-phone/i);
-    expect(api.getFaultReportHistory).toHaveBeenCalledWith({ limit: 25, page: 1 });
-  });
-
-  it('ignores stale report-history responses after navigating to another page', async () => {
+  it('ignores a late answer with reports after navigating to another page', async () => {
     let navigate: NavigateFunction = () => {};
     const onNavigate = (next: NavigateFunction) => {
       navigate = next;
@@ -576,9 +511,7 @@ describe('separated admin application', () => {
     const secondResponse = new Promise<{ items: Array<Record<string, unknown>>; total: number }>((resolve) => {
       resolveSecond = resolve;
     });
-    api.getFaultReportHistory.mockImplementation(({ page }: { page: number }) =>
-      page === 1 ? firstResponse : secondResponse,
-    );
+    api.searchReports.mockImplementation(({ page }: { page: number }) => (page === 1 ? firstResponse : secondResponse));
 
     render(
       <MemoryRouter initialEntries={['/reports']}>
@@ -588,27 +521,31 @@ describe('separated admin application', () => {
         </AdminAuthProvider>
       </MemoryRouter>,
     );
-    await waitFor(() => expect(api.getFaultReportHistory).toHaveBeenCalledWith({ limit: 25, page: 1 }));
+    await waitFor(() =>
+      expect(api.searchReports).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }), expect.anything()),
+    );
     await act(async () => navigate('/reports?page=2'));
-    await waitFor(() => expect(api.getFaultReportHistory).toHaveBeenCalledWith({ limit: 25, page: 2 }));
+    await waitFor(() =>
+      expect(api.searchReports).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }), expect.anything()),
+    );
 
-    const report = (id: string, faultType: string) => ({
+    const report = (id: number, description: string) => ({
       id,
-      submitted_at: '2026-10-25T10:00:00.000Z',
-      service_code: 2,
-      fault_type_code: faultType,
-      light_point_id: null,
-      latitude: null,
-      longitude: null,
-      automatic_notes: [],
+      kind: 'disorder',
+      category: 'dump',
+      status: 'new',
+      description,
+      photoCount: 0,
+      inventoryNumber: null,
+      submittedAt: '2026-10-25T10:00:00.000Z',
     });
-    await act(async () => resolveFirst({ items: [report('old', 'Q-STALE')], total: 0 }));
+    await act(async () => resolveFirst({ items: [report(1, 'Stará odpoveď')], total: 0 }));
     expect(screen.getByRole('status').textContent).toContain('Načítavam hlásenia');
-    expect(screen.queryByText('Q-STALE')).toBeNull();
+    expect(screen.queryByText('Stará odpoveď')).toBeNull();
 
-    await act(async () => resolveSecond({ items: [report('current', 'Q-CURRENT')], total: 51 }));
-    expect(await screen.findByText('Q-CURRENT')).toBeTruthy();
-    expect(screen.queryByText('Q-STALE')).toBeNull();
+    await act(async () => resolveSecond({ items: [report(2, 'Nová odpoveď')], total: 51 }));
+    expect(await screen.findByText('Nová odpoveď')).toBeTruthy();
+    expect(screen.queryByText('Stará odpoveď')).toBeNull();
     expect(screen.getByLabelText('Stránkovanie').textContent).toContain('Strana 2 z 3');
   });
 });

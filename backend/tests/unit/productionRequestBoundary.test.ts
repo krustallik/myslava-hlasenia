@@ -64,7 +64,7 @@ const productionEnv: Record<string, string> = {
   DB_HOST: 'db',
   DB_PORT: '5432',
   DB_NAME: 'synthetic_test',
-  DB_USER: 'lighting_runtime',
+  DB_USER: 'myslava_runtime',
   DB_PASSWORD: 'synthetic-runtime-password',
   JWT_SECRET: Buffer.from(Array.from({ length: 32 }, (_, index) => index + 1)).toString('base64url'),
 };

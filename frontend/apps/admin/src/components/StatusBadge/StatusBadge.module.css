@@ -1,0 +1,23 @@
+.status {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.1rem 0.6rem;
+  color: #fff;
+  background: #5c6670;
+  border-radius: 1rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.status[data-status='new'] {
+  background: #c62828;
+}
+
+.status[data-status='in_progress'] {
+  background: #a84a00;
+}
+
+.status[data-status='resolved'] {
+  background: #2e7d32;
+}

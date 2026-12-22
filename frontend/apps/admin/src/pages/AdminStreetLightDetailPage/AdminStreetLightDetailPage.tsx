@@ -62,6 +62,9 @@ export function AdminStreetLightDetailPage() {
           <Link to={adminPath('street-lights')} className={styles.buttonSecondary}>
             Späť na zoznam
           </Link>
+          <Link to={adminPath(`reports?lamp=${point.id}&status=all`)} className={styles.buttonSecondary}>
+            Hlásenia lampy
+          </Link>
           <Link to={adminPath('street-lights', point.id, 'edit')} className={styles.buttonSecondary}>
             Upraviť
           </Link>

@@ -100,7 +100,7 @@ export function AdminStreetLightsPage() {
         <div>
           <h1 className={shared.heading}>Svetelné body{data && ` (${total.toLocaleString('sk-SK')})`}</h1>
           <p className={shared.muted}>
-            Svetelný bod tvorí číslo stožiara a súradnice. Hlásenia porúch sú na stránke Hlásenia porúch.
+            Svetelný bod tvorí číslo stožiara a súradnice. Obyvatelia si ho vyberajú na mape.
           </p>
         </div>
         <Link to={adminPath('street-lights/new')} className={shared.button}>

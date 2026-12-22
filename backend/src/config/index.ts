@@ -56,8 +56,8 @@ function assertProductionEnvironment(env: Env, jwtSecret: string, dbPassword: st
 
   required(env, 'DB_HOST');
   required(env, 'DB_NAME');
-  if (required(env, 'DB_USER') !== 'lighting_runtime') {
-    throw new Error('DB_USER must be the lighting_runtime role.');
+  if (required(env, 'DB_USER') !== 'myslava_runtime') {
+    throw new Error('DB_USER must be the myslava_runtime role.');
   }
   if (!dbPassword.trim() || ['postgres', 'password'].includes(dbPassword)) {
     throw new Error('DB_PASSWORD must be a non-default runtime credential.');

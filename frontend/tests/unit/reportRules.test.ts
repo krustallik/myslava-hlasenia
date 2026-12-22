@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { REPORT_CATEGORIES } from '@shared/reportNames';
+import { EMPTY_VALUES, explainRefusal, findErrors, type ReportValues } from '@/pages/ReportPage/reportRules';
+
+const GOOD: ReportValues = {
+  ...EMPTY_VALUES,
+  category: 'dump',
+  phone: '0905 123 456',
+  email: 'jana@example.test',
+  consent: true,
+};
+
+describe('findErrors', () => {
+  it('accepts a form with a category, a contact and a consent', () => {
+    expect(findErrors(GOOD)).toEqual({});
+  });
+
+  it('names everything that is missing', () => {
+    expect(findErrors(EMPTY_VALUES)).toEqual({
+      category: 'category',
+      phone: 'phone',
+      email: 'email',
+      consent: 'consent',
+    });
+  });
+
+  it('wants a description only where the category says nothing', () => {
+    expect(findErrors({ ...GOOD, category: 'other', description: '  ' })).toEqual({ description: 'description' });
+    expect(findErrors({ ...GOOD, category: 'other', description: 'Rozbitá lavička' })).toEqual({});
+  });
+
+  it.each([
+    '0905123456',
+    '+421 905 123 456',
+    '00421905123456',
+    '+421 (0)905 123 456',
+    '421905123456',
+    '+48 601 234 567',
+  ])('accepts the phone number %s', (phone) => expect(findErrors({ ...GOOD, phone })).toEqual({}));
+  it.each(['905', '0905 12', 'volajte ráno', '+421', '0905123456789012'])('refuses the phone number %s', (phone) =>
+    expect(findErrors({ ...GOOD, phone })).toEqual({ phone: 'phone' }),
+  );
+  it.each(['jana', 'jana@', 'jana@example', 'jana @example.test'])('refuses the e-mail %s', (email) =>
+    expect(findErrors({ ...GOOD, email })).toEqual({ email: 'email' }),
+  );
+  it('limits long texts', () => {
+    expect(findErrors({ ...GOOD, description: 'a'.repeat(2001), name: 'b'.repeat(121) })).toEqual({
+      description: 'descriptionLong',
+      name: 'name',
+    });
+  });
+});
+
+describe('explainRefusal', () => {
+  it('leads to the field the server named, and never shows a code', () => {
+    expect(explainRefusal('REPORT_INVALID', 'phone')).toEqual({ error: 'phone', field: 'phone' });
+    expect(explainRefusal('REPORT_INVALID', 'attemptId')).toEqual({ error: 'unknown' });
+    expect(explainRefusal('REPORT_TOO_LARGE')).toEqual({ error: 'photosLarge', field: 'photos' });
+    expect(explainRefusal('SOMETHING_NEW')).toEqual({ error: 'unknown' });
+  });
+});
+
+it('has a name in both languages and an icon for every category', () => {
+  for (const { icon, sk, en } of Object.values(REPORT_CATEGORIES).flatMap((group) => Object.values(group))) {
+    expect(icon && sk && en).toBeTruthy();
+  }
+});

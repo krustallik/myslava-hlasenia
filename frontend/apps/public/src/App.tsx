@@ -1,29 +1,28 @@
-import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Layout } from '@/components/Layout/Layout';
+import { Page } from '@/components/Page';
+import { PreferencesProvider, usePageTitle, usePreferences } from '@/i18n/Preferences';
+import { InfoPage } from '@/pages/InfoPage/InfoPage';
 import { MapPage } from '@/pages/MapPage/MapPage';
-import { ReportFormPage } from '@/pages/ReportFormPage/ReportFormPage';
-import { NotFoundPage } from '@/pages/NotFoundPage/NotFoundPage';
-import { ResultPage } from '@/pages/ResultPage/ResultPage';
-import { ReportFormLocaleProvider } from '@/context/ReportFormLocaleContext';
-import { cleanupExpiredReportDraftData } from '@/utils/reportDraftStorage';
+import { MyReportPage } from '@/pages/MyReportPage/MyReportPage';
+import { ReportPage } from '@/pages/ReportPage/ReportPage';
+
+function NotFoundPage() {
+  const { messages } = usePreferences();
+  usePageTitle(messages.notFound);
+  return <Page title={messages.notFound} />;
+}
 
 export default function App() {
-  useEffect(() => {
-    void cleanupExpiredReportDraftData().catch(() => undefined);
-  }, []);
-
   return (
-    <ReportFormLocaleProvider>
+    <PreferencesProvider>
       <Routes>
         <Route index element={<Navigate to="/map" replace />} />
         <Route path="map" element={<MapPage />} />
-        <Route element={<Layout />}>
-          <Route path="report" element={<ReportFormPage />} />
-          <Route path="result" element={<ResultPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
+        <Route path="report" element={<ReportPage />} />
+        <Route path="moje" element={<MyReportPage />} />
+        <Route path="info" element={<InfoPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </ReportFormLocaleProvider>
+    </PreferencesProvider>
   );
 }

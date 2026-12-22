@@ -1,51 +1,56 @@
 import { Link } from 'react-router-dom';
+import { categoryOf } from '@shared/reportNames';
 import { DataTable, type Column } from '@admin/components/DataTable/DataTable';
+import type { SortOrder } from '@admin/components/SortableColumnHeader/SortableColumnHeader';
+import { StatusBadge } from '@admin/components/StatusBadge/StatusBadge';
 import { adminPath } from '@admin/config/adminRoutes';
-import type { FaultReportHistoryRow } from '@admin/types/admin';
-import { faultTypeLabel } from '@admin/utils/faultTypeLabels';
+import type { ReportRow } from '@admin/types/reports';
 import { formatOperatorDateTime } from '@admin/utils/formatOperatorDateTime';
+import styles from './ReportsTable.module.css';
 
-function ReportPlace({ row }: { row: FaultReportHistoryRow }) {
-  if (row.light_point_id !== null && row.inventory_number) {
-    return <Link to={adminPath('street-lights', row.light_point_id)}>{row.inventory_number}</Link>;
-  }
-  if (row.light_point_id !== null) return <>Odstránený bod (ID {row.light_point_id})</>;
-  if (row.latitude !== null && row.longitude !== null)
-    return (
-      <>
-        {row.latitude.toFixed(5)}, {row.longitude.toFixed(5)}
-      </>
-    );
-  return <>Miesto zadané ručne</>;
+function photoWord(count: number): string {
+  return count === 1 ? 'fotografia' : count <= 4 ? 'fotografie' : 'fotografií';
 }
 
-function OperatorNote({ row }: { row: FaultReportHistoryRow }) {
-  const notes = row.automatic_notes.join(' ');
-  if (row.delivery_status === 'unconfirmed') {
-    return (
-      <>
-        <strong>Mesto nepotvrdilo prijatie. Overte v AUSEMIO, kód {row.delivery_code}.</strong>
-        {notes && ` ${notes}`}
-      </>
-    );
-  }
-  if (row.delivery_status === 'sent')
-    return (
-      <>
-        Odoslané do AUSEMIO, kód {row.delivery_code}.{notes && ` ${notes}`}
-      </>
-    );
-  return <>{notes || '—'}</>;
-}
-
-const COLUMNS: ReadonlyArray<Column<FaultReportHistoryRow>> = [
-  { label: 'Čas', noWrap: 'cells', cell: (row) => formatOperatorDateTime(row.submitted_at) },
-  { label: 'Svetelný bod', noWrap: 'header', cell: (row) => <ReportPlace row={row} /> },
-  { label: 'Typ poruchy', cell: (row) => faultTypeLabel(row.fault_type_code) },
-  { label: 'Poznámka pre operátora', cell: (row) => <OperatorNote row={row} /> },
+const COLUMNS: ReadonlyArray<Column<ReportRow>> = [
+  { label: 'Č.', sortKey: 'id', cell: (row) => <Link to={adminPath('reports', row.id)}>{row.id}</Link> },
+  { label: 'Stav', sortKey: 'status', noWrap: 'cells', cell: (row) => <StatusBadge status={row.status} /> },
+  {
+    label: 'Čo',
+    sortKey: 'category',
+    cell: (row) => {
+      const { icon, sk } = categoryOf(row.kind, row.category);
+      return (
+        <span>
+          <span aria-hidden="true">{icon}</span> {sk}
+          {row.inventoryNumber && ` – lampa ${row.inventoryNumber}`}
+        </span>
+      );
+    },
+  },
+  {
+    label: 'Opis',
+    cell: (row) => (
+      <span className={styles.description}>
+        {row.description ?? '—'}
+        {row.photoCount > 0 && (
+          <span className={styles.photos}>
+            {' '}
+            📷 {row.photoCount} {photoWord(row.photoCount)}
+          </span>
+        )}
+      </span>
+    ),
+  },
+  { label: 'Prijaté', noWrap: 'cells', cell: (row) => formatOperatorDateTime(row.submittedAt) },
 ];
 
-/** Reports as the operator sees them; the pole number leads to the lamp. Times are Slovak local time. */
-export function ReportsTable({ rows }: { rows: FaultReportHistoryRow[] }) {
-  return <DataTable columns={COLUMNS} rows={rows} rowKey={(row) => row.id} />;
+interface Props {
+  rows: readonly ReportRow[];
+  sort?: { by: string; order: SortOrder; onSort: (column: string, order: SortOrder) => void };
+  busy?: boolean;
+}
+
+export function ReportsTable({ rows, sort, busy }: Props) {
+  return <DataTable columns={COLUMNS} rows={rows} rowKey={({ id }) => id} sort={sort} busy={busy} />;
 }

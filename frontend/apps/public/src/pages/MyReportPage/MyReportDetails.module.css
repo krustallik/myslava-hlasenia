@@ -1,0 +1,46 @@
+.text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.history {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.photos img {
+  width: 7rem;
+  height: 7rem;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+.contact {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.contact div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.contact dt {
+  color: var(--color-muted);
+}
+
+.contact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

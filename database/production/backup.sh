@@ -31,6 +31,40 @@ SQL
   fi
 }
 
+# Personal data erased after the copy was made must not come back with it. A report deleted as a whole does come back,
+# because that may be the reason for the restore; its number is printed.
+forget_again() {
+  local present="$1" restored="$2" since exists
+  exists="$(psql -qAt -d "$present" -c "SELECT to_regclass('public.reports') IS NOT NULL")"
+  [[ "$exists" == t ]] || return 0
+  since="$(mktemp /tmp/since.XXXXXX)"
+  psql -v ON_ERROR_STOP=1 -q -d "$present" -o "$since" \
+    -c "COPY (SELECT public_id, personal_data_removed_at, personal_data_removed_by FROM reports) TO STDOUT"
+  [[ -s "$since" ]] || return 0
+  psql -v ON_ERROR_STOP=1 -qAt -d "$restored" <<SQL
+BEGIN;
+CREATE TEMP TABLE since (public_id UUID PRIMARY KEY, removed_at TIMESTAMPTZ, removed_by TEXT);
+\\copy since FROM '$since'
+CREATE TEMP TABLE forgotten AS
+  SELECT r.id, s.removed_at, s.removed_by, s.removed_by = 'retention' AS keep_public
+  FROM reports r JOIN since s USING (public_id)
+  WHERE s.removed_at IS NOT NULL AND r.personal_data_removed_at IS NULL;
+DELETE FROM report_photos p USING forgotten f WHERE p.report_id = f.id AND NOT (f.keep_public AND p.is_public);
+UPDATE reports r
+   SET contact_name = NULL, contact_email = NULL, contact_phone = NULL, internal_note = NULL,
+       description = CASE WHEN f.keep_public AND r.description_public THEN r.description END,
+       description_public = f.keep_public AND r.description_public,
+       personal_data_removed_at = f.removed_at, personal_data_removed_by = f.removed_by, version = r.version + 1
+  FROM forgotten f WHERE r.id = f.id;
+SELECT 'Personal data erased again: ' || count(*) FROM forgotten;
+SELECT 'Deleted since the copy was made and now back (delete them again if a resident asked for it): '
+       || string_agg(id::text, ', ' ORDER BY id)
+  FROM reports WHERE public_id NOT IN (SELECT public_id FROM since) HAVING count(*) > 0;
+COMMIT;
+SQL
+  rm -f "$since"
+}
+
 case "${1:-}" in
   # Every five seconds: have the lamps changed? Every ten minutes: is the last daily copy a day old?
   watch)
@@ -72,6 +106,7 @@ case "${1:-}" in
     export db="$PGDATABASE" PGDATABASE=postgres
     psql -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS ${db}_restored" -c "CREATE DATABASE ${db}_restored TEMPLATE template0"
     pg_restore --exit-on-error --dbname="${db}_restored" "$file"
+    forget_again "$db" "${db}_restored"
     psql -v ON_ERROR_STOP=1 -q -o /dev/null <<SQL
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$db';
 BEGIN;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type AdminTheme = 'light' | 'dark';
-const STORAGE_KEY = 'plfr-admin-theme';
+const STORAGE_KEY = 'myslava-admin-theme';
 
 function getSystemTheme(): AdminTheme {
   try {

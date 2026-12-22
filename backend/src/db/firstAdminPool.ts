@@ -3,8 +3,8 @@ import { port, required, requiredSecret, type Env } from '../config/env.js';
 
 /** The connection of the server command for the first administrator; the web process never opens it. */
 export function createFirstAdminPool(env: Env = process.env): pg.Pool {
-  if (env.BOOTSTRAP_DB_USER !== 'lighting_bootstrap') {
-    throw new Error('BOOTSTRAP_DB_USER must be the lighting_bootstrap role.');
+  if (env.BOOTSTRAP_DB_USER !== 'myslava_bootstrap') {
+    throw new Error('BOOTSTRAP_DB_USER must be the myslava_bootstrap role.');
   }
   return new pg.Pool({
     host: required(env, 'BOOTSTRAP_DB_HOST'),

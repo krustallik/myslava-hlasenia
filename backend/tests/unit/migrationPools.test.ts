@@ -25,7 +25,7 @@ describe('dedicated bootstrap and migration pool configuration', () => {
       NODE_ENV: 'test',
       DB_HOST: '127.0.0.1',
       DB_PORT: '5432',
-      DB_NAME: 'lighting_test',
+      DB_NAME: 'myslava_test',
       DB_USER: 'ci_test',
     };
     const direct = createMigrationPool({ ...base, DB_PASSWORD: 'synthetic-direct' });
@@ -51,8 +51,8 @@ describe('dedicated bootstrap and migration pool configuration', () => {
       NODE_ENV: 'production',
       MIGRATION_DB_HOST: '127.0.0.1',
       MIGRATION_DB_PORT: '5432',
-      MIGRATION_DB_NAME: 'lighting_test',
-      MIGRATION_DB_USER: 'lighting_migrator',
+      MIGRATION_DB_NAME: 'myslava_test',
+      MIGRATION_DB_USER: 'myslava_migrator',
       MIGRATION_DB_PASSWORD: 'synthetic-migration',
     };
     const pool = createMigrationPool(production);
@@ -60,7 +60,7 @@ describe('dedicated bootstrap and migration pool configuration', () => {
     await pool.end();
 
     expect(() => createMigrationPool({ ...production, MIGRATION_DB_USER: 'postgres' })).toThrow(
-      'MIGRATION_DB_USER must be the lighting_migrator role.',
+      'MIGRATION_DB_USER must be the myslava_migrator role.',
     );
     expect(() => createMigrationPool({ ...production, MIGRATION_DB_PORT: '65536' })).toThrow(
       'MIGRATION_DB_PORT is outside its allowed range.',
@@ -77,8 +77,8 @@ describe('dedicated bootstrap and migration pool configuration', () => {
     const base = {
       BOOTSTRAP_DB_HOST: '127.0.0.1',
       BOOTSTRAP_DB_PORT: '5432',
-      BOOTSTRAP_DB_NAME: 'lighting_test',
-      BOOTSTRAP_DB_USER: 'lighting_bootstrap',
+      BOOTSTRAP_DB_NAME: 'myslava_test',
+      BOOTSTRAP_DB_USER: 'myslava_bootstrap',
     };
     const direct = createFirstAdminPool({ ...base, BOOTSTRAP_DB_PASSWORD: 'synthetic-bootstrap' });
     expect(direct.options.application_name).toBe('lighting-first-admin');
@@ -89,8 +89,8 @@ describe('dedicated bootstrap and migration pool configuration', () => {
     expect(file.options.password).toBe('synthetic-bootstrap-file');
     await file.end();
     expect(() =>
-      createFirstAdminPool({ ...base, BOOTSTRAP_DB_USER: 'lighting_runtime', BOOTSTRAP_DB_PASSWORD: 'synthetic' }),
-    ).toThrow('BOOTSTRAP_DB_USER must be the lighting_bootstrap role.');
+      createFirstAdminPool({ ...base, BOOTSTRAP_DB_USER: 'myslava_runtime', BOOTSTRAP_DB_PASSWORD: 'synthetic' }),
+    ).toThrow('BOOTSTRAP_DB_USER must be the myslava_bootstrap role.');
     expect(() => createFirstAdminPool({ ...base, BOOTSTRAP_DB_PORT: '0', BOOTSTRAP_DB_PASSWORD: 'synthetic' })).toThrow(
       'BOOTSTRAP_DB_PORT is outside its allowed range.',
     );

@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /moje
 
 Sitemap: https://site.invalid/sitemap.xml

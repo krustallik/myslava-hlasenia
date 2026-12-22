@@ -1,12 +1,12 @@
 # The whole application on a developer's computer:
 #   docker compose up -d --build         start
 #   docker compose run --rm seed         demo lamps and an administrator (prints the password)
-# The map is on http://localhost:5173, the admin on http://localhost:5174. A server uses docker-compose.production.yml.
+# The map is on http://localhost:5273, the admin on http://localhost:5274. A server uses docker-compose.production.yml.
 x-backend-env: &backend-env
   NODE_ENV: development
   DB_HOST: db
   DB_PORT: 5432
-  DB_NAME: ${DB_NAME:-lighting_faults_dev}
+  DB_NAME: ${DB_NAME:-myslava_dev}
   DB_USER: ${DB_USER:-postgres}
   DB_PASSWORD: ${DB_PASSWORD:-postgres}
 
@@ -15,11 +15,11 @@ services:
     image: postgis/postgis:16-3.6@sha256:d07ce3f06f657b6516c7511412232e97174d7e9dcf4c9fe520109b682b44a201
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_NAME:-lighting_faults_dev}
+      POSTGRES_DB: ${DB_NAME:-myslava_dev}
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
-      - '127.0.0.1:${DB_PORT:-5432}:5432'
+      - '127.0.0.1:${DB_PORT:-5532}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/dev/init.sql:/docker-entrypoint-initdb.d/20-extensions.sql:ro
@@ -45,18 +45,10 @@ services:
     build: *backend-build
     restart: unless-stopped
     ports:
-      - '127.0.0.1:${BACKEND_PORT:-5000}:5000'
+      - '127.0.0.1:${BACKEND_PORT:-5200}:5000'
     environment:
       <<: *backend-env
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
-      EMAIL_VERIFICATION_ENABLED: ${EMAIL_VERIFICATION_ENABLED:-false}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      MAIL_FROM: ${MAIL_FROM:-}
-      AUSEMIO_SUBMIT_URL: ${AUSEMIO_SUBMIT_URL:-}
-      AUSEMIO_LIVE_CONFIRM: ${AUSEMIO_LIVE_CONFIRM:-}
     healthcheck: { disable: true }
     depends_on:
       migrations:
@@ -66,8 +58,8 @@ services:
     build: ./frontend
     restart: unless-stopped
     ports:
-      - '127.0.0.1:${FRONTEND_PORT:-5173}:5173'
-    environment:
+      - '127.0.0.1:${FRONTEND_PORT:-5273}:5173'
+    environment: &frontend-env
       VITE_DEV_PROXY_TARGET: http://backend:5000
       VITE_MAP_TILE_URL: ${MAP_TILE_URL:-}
       VITE_MAP_TILE_URL_DARK: ${MAP_TILE_URL_DARK:-}
@@ -80,9 +72,8 @@ services:
     restart: unless-stopped
     command: ['npm', 'run', 'dev:admin']
     ports:
-      - '127.0.0.1:${ADMIN_FRONTEND_PORT:-5174}:5174'
-    environment:
-      VITE_DEV_PROXY_TARGET: http://backend:5000
+      - '127.0.0.1:${ADMIN_FRONTEND_PORT:-5274}:5174'
+    environment: *frontend-env
     depends_on: [backend]
 
   # Demo data for an empty database.

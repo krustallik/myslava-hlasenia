@@ -2,7 +2,7 @@
 # Installed on the server as the only command the GitHub deploy key can run (see docs/deployment.md).
 # Takes one commit of master, releases it, and goes back to the previous one if it does not start.
 set -euo pipefail
-root=/srv/lighting
+root=/srv/myslava
 commit="${1:-}"
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a full commit id." >&2; exit 2; }
 

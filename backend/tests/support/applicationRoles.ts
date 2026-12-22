@@ -8,7 +8,7 @@ export const syntheticRolePasswords = {
   runtime: 'synthetic-runtime-password-only-for-disposable-tests',
   bootstrap: 'synthetic-bootstrap-password-only-for-disposable-tests',
 };
-export const reservedRoleNames = ['lighting_migrator', 'lighting_runtime', 'lighting_bootstrap'];
+export const reservedRoleNames = ['myslava_migrator', 'myslava_runtime', 'myslava_bootstrap'];
 
 export function required(name: string): string {
   const value = process.env[name];

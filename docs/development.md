@@ -17,7 +17,7 @@ npm run dev:admin                     # the administration, http://localhost:517
 ```
 
 For the backend: `docker compose up -d migrations`, then in `backend` `npm ci` and `npm run dev` with
-`DB_NAME=lighting_faults_dev`.
+`DB_NAME=myslava_dev`.
 
 `docker compose down` stops it and keeps the data. With `-v` it also deletes the database.
 
@@ -62,13 +62,13 @@ name ends with `_test`:
 
 ```sh
 docker run -d --name lighting-tests -p 127.0.0.1:5433:5432 -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test \
-  -e POSTGRES_DB=lighting_test postgis/postgis:16-3.6
-docker exec lighting-tests psql -U test -d lighting_test -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
-export DB_HOST=127.0.0.1 DB_PORT=5433 DB_USER=test DB_PASSWORD=test DB_NAME=lighting_test DATABASE_TESTS=true
+  -e POSTGRES_DB=myslava_test postgis/postgis:16-3.6
+docker exec lighting-tests psql -U test -d myslava_test -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
+export DB_HOST=127.0.0.1 DB_PORT=5433 DB_USER=test DB_PASSWORD=test DB_NAME=myslava_test DATABASE_TESTS=true
 cd backend && npm run db:migrate && npm test
 ```
 
-The browser tests use the same variables and create their own database `lighting_e2e_test`. No test contacts AUSEMIO, a mail
+The browser tests use the same variables and create their own database `myslava_e2e_test`. No test contacts AUSEMIO, a mail
 server or a map server.
 
 ## On GitHub

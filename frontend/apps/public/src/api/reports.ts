@@ -1,0 +1,52 @@
+import type { Position } from '@shared/map/area';
+import type { ReportKind, ReportStatus } from '@shared/reportNames';
+import { request, requestData } from './client';
+
+/** Photographs over a slow mobile connection. */
+const SEND_TIMEOUT_MS = 120_000;
+
+export interface Receipt {
+  number: number;
+  /** The server already had this form from an earlier attempt. */
+  duplicate: boolean;
+}
+
+export interface ReportToSend {
+  fields: Record<string, string>;
+  photos: readonly File[];
+}
+
+export function sendReport({ fields, photos }: ReportToSend): Promise<Receipt> {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.append(name, value);
+  for (const photo of photos) form.append('photos', photo);
+  return requestData<Receipt>('/reports', { method: 'POST', body: form }, SEND_TIMEOUT_MS);
+}
+
+export interface MyReport extends Position {
+  number: number;
+  kind: ReportKind;
+  category: string;
+  status: ReportStatus;
+  submittedAt: string;
+  closedAt: string | null;
+  inventoryNumber: string | null;
+  description: string | null;
+  publicNote: string | null;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  personalDataRemovedAt: string | null;
+  photos: string[];
+  history: Array<{ at: string; status: ReportStatus }>;
+}
+
+/** In a header, not in the address: addresses are written to the logs of servers. */
+const asOwner = (token: string) => ({ headers: { 'X-Report-Token': token } });
+
+export const getMyReport = (token: string) => requestData<MyReport>('/my-report', asOwner(token));
+export const getMyPhoto = async (token: string, id: string) =>
+  (await request(`/my-report/photos/${id}?size=small`, asOwner(token))).blob();
+export const deleteMyData = async (token: string): Promise<void> => {
+  await request('/my-report/personal-data', { method: 'DELETE', ...asOwner(token) });
+};

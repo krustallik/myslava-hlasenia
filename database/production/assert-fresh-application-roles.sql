@@ -4,7 +4,7 @@
 DO $$
 DECLARE
   reserved_roles TEXT[] := ARRAY[
-    'lighting_migrator', 'lighting_runtime', 'lighting_bootstrap'
+    'myslava_migrator', 'myslava_runtime', 'myslava_bootstrap'
   ];
   existing_roles TEXT[];
 BEGIN

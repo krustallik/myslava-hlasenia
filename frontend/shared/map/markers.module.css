@@ -1,0 +1,99 @@
+.marker {
+  --marker: var(--color-primary);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.marker > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.marker:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.lamp {
+  --marker: #1e5a8a;
+}
+
+.reported,
+.in_progress {
+  --marker: #b45309;
+}
+
+.new {
+  --marker: #c62828;
+}
+
+.resolved {
+  --marker: #2e7d32;
+}
+
+.rejected {
+  --marker: #5c6670;
+}
+
+/* The whole 26 pixels take a finger, the visible dot is smaller. */
+.dot > span {
+  width: 16px;
+  height: 16px;
+  background: var(--marker);
+  border: 2px solid #fff;
+  box-shadow: 0 0 3px rgb(0 0 0 / 55%);
+}
+
+/* Not only by colour: a reported lamp has a hole in the middle. */
+.dot.reported > span {
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border: 6px solid var(--marker);
+}
+
+.sign > span {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  border: 3px solid var(--marker);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.sign.resolved::after {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  color: #fff;
+  background: var(--marker);
+  border-radius: 50%;
+  content: '✓';
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cluster > span {
+  width: 100%;
+  height: 100%;
+  color: #fff;
+  background: #1e5a8a;
+  border: 3px solid rgb(255 255 255 / 85%);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ring {
+  fill: none;
+  stroke: #c62828;
+  stroke-width: 4;
+}

@@ -3,7 +3,6 @@ import shared from '@admin/styles/adminShared.module.css';
 import { normalizePageParam, readPageParam, updateAdminQuery } from '@admin/utils/adminUrlState';
 import { ActivityLog } from './ActivityLog';
 import styles from './AdminLogsPage.module.css';
-import { ForwardingLog } from './ForwardingLog';
 import { ImportBatchRows } from './ImportBatchRows';
 import { ImportLog } from './ImportLog';
 import { InventoryLog } from './InventoryLog';
@@ -45,7 +44,6 @@ export function AdminLogsPage() {
             onOpen={(id) => updateAdminQuery(setParams, { batch: id, batchCursor: null, batchOutcome: null })}
           />
         )}
-        {tab === 'forwarding' && <ForwardingLog />}
       </section>
       {batchId !== null && <ImportBatchRows key={batchId} batchId={batchId} />}
     </section>

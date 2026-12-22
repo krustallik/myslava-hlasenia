@@ -10,7 +10,6 @@ const { api } = vi.hoisted(() => ({
     getActivityLogs: vi.fn(),
     getInventoryAuditLogs: vi.fn(),
     getImportBatches: vi.fn(),
-    getIntegrationLogs: vi.fn(),
     getImportRows: vi.fn(),
   },
 }));
@@ -36,7 +35,6 @@ describe('AdminLogsPage', () => {
     api.getInventoryAuditLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
     api.getImportBatches.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
     api.getImportRows.mockResolvedValue({ items: [], nextCursor: null });
-    api.getIntegrationLogs.mockResolvedValue([]);
   });
 
   it('renders activity, inventory, and import logs with safe fallback labels and paged batch details', async () => {
@@ -197,28 +195,6 @@ describe('AdminLogsPage', () => {
     await waitFor(() => expect(api.getImportRows).toHaveBeenCalledWith(48, { limit: 25, cursor: 25 }));
   });
 
-  it('shows which reports the city took and why others failed', async () => {
-    const entry = { reference_code: null, integration_type: 'ausemio-live', created_at: '2026-10-30T10:00:00Z' };
-    api.getIntegrationLogs.mockResolvedValue([
-      { ...entry, id: 4, status: 'failed', error_message: 'Network error' },
-      { ...entry, id: 3, status: 'unconfirmed', error_message: 'HTTP 503' },
-      { ...entry, id: 2, status: 'failed', error_message: 'HTTP 422' },
-      { ...entry, id: 1, status: 'sent', error_message: null },
-    ]);
-    renderLogs('/logs?tab=forwarding');
-    await screen.findByText('Odoslané');
-    const reasons = [...document.querySelectorAll('td[data-label="Dôvod"]')].map((cell) => cell.textContent);
-    expect(reasons).toEqual([
-      'So systémom mesta sa nepodarilo spojiť. Obyvateľ môže hlásenie odoslať znova.',
-      'Mesto prijatie nepotvrdilo. Overte hlásenie v AUSEMIO podľa kódu, ktorý je pri ňom v časti Hlásenia.',
-      'Systém mesta hlásenie odmietol. Dajte vedieť správcovi aplikácie.',
-      '—',
-    ]);
-    expect(screen.getByText('Odoslané')).toBeTruthy();
-    expect(screen.getByText('Nepotvrdené')).toBeTruthy();
-    expect(screen.queryByRole('navigation', { name: 'Stránkovanie' })).toBeNull();
-  });
-
   it('narrows the rows of an import to one outcome, from the first page', async () => {
     api.getImportRows.mockResolvedValue({
       items: [
@@ -247,12 +223,12 @@ describe('AdminLogsPage', () => {
     fireEvent.keyDown(activityTab, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Zmeny inventára' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Zmeny inventára' }), { key: 'End' });
-    expect(screen.getByRole('tab', { name: 'Odoslané do AUSEMIO' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Odoslané do AUSEMIO' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Importy' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Importy' }), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Admin aktivity' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Admin aktivity' }), { key: 'ArrowLeft' });
-    expect(screen.getByRole('tab', { name: 'Odoslané do AUSEMIO' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Odoslané do AUSEMIO' }), { key: 'Home' });
+    expect(screen.getByRole('tab', { name: 'Importy' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Importy' }), { key: 'Home' });
     expect(screen.getByRole('tab', { name: 'Admin aktivity' }).getAttribute('aria-selected')).toBe('true');
   });
 

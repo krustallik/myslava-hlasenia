@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { adminApi } from '@admin/services/adminApi';
-import type { ExportFormat } from '@admin/services/downloadExport';
+import { adminApi, type ExportFormat } from '@admin/services/adminApi';
 import shared from '@admin/styles/adminShared.module.css';
 import { errorMessage } from '@admin/utils/errorMessage';
 import styles from './ExportMenu.module.css';

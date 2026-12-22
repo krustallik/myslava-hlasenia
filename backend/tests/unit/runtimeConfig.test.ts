@@ -18,7 +18,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}): Reco
     DB_HOST: 'db',
     DB_PORT: '5432',
     DB_NAME: 'myslava',
-    DB_USER: 'lighting_runtime',
+    DB_USER: 'myslava_runtime',
     DB_PASSWORD: 'synthetic-runtime-password-for-tests',
     JWT_SECRET: strongJwt,
     ...overrides,
@@ -31,7 +31,7 @@ describe('production runtime configuration boundary', () => {
     expect(config.nodeEnv).toBe('production');
     expect(config.publicOrigin).toBe(PUBLIC_ORIGIN);
     expect(config.adminOrigin).toBe(ADMIN_ORIGIN);
-    expect(config.db.user).toBe('lighting_runtime');
+    expect(config.db.user).toBe('myslava_runtime');
   });
 
   it.each([
@@ -61,7 +61,7 @@ describe('production runtime configuration boundary', () => {
     ],
     [
       'migration credential in HTTP runtime',
-      { MIGRATION_DB_USER: 'lighting_migrator' },
+      { MIGRATION_DB_USER: 'myslava_migrator' },
       'credentials must not be present in the HTTP runtime',
     ],
     [

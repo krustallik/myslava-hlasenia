@@ -1,10 +1,10 @@
 import type { Plugin } from 'vite';
 import type { FrontendApplication } from './productionBuildConfig';
 
-/** Neither app may contain code of the other; the admin also does without the map library. */
+/** Neither app may contain code of the other. What both need is in frontend/shared. */
 const FORBIDDEN: Record<FrontendApplication, string[]> = {
   public: ['/apps/admin/src/'],
-  admin: ['/apps/public/src/', '/node_modules/leaflet'],
+  admin: ['/apps/public/src/'],
 };
 
 export function assertFrontendModuleGraph(app: FrontendApplication): Plugin {

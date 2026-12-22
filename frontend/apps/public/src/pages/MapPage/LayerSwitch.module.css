@@ -1,0 +1,52 @@
+.switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.25rem;
+  background: var(--color-hover-bg);
+  border: 0;
+  border-radius: 0.75rem;
+}
+
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.switch label {
+  position: relative;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch label > span {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  place-content: center;
+  place-items: center;
+  border-radius: 0.5625rem;
+  font-weight: 650;
+}
+
+.switch input:checked + span {
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+.switch input:focus-visible + span {
+  outline: 3px solid var(--color-primary);
+}

@@ -14,7 +14,7 @@ const productionTestEnv: Record<string, string> = {
   DB_HOST: 'db',
   DB_PORT: '5432',
   DB_NAME: 'lighting_production_test',
-  DB_USER: 'lighting_runtime',
+  DB_USER: 'myslava_runtime',
   DB_PASSWORD: 'synthetic-runtime-password',
 };
 

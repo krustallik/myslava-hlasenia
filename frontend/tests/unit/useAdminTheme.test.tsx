@@ -56,7 +56,7 @@ describe('admin theme persistence and system preference', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
     expect(screen.getByRole('button', { name: 'Theme' }).textContent).toBe('dark');
-    expect(localStorage.getItem('plfr-admin-theme')).toBe('dark');
+    expect(localStorage.getItem('myslava-admin-theme')).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     act(() => media.change(false));
     expect(screen.getByRole('button', { name: 'Theme' }).textContent).toBe('dark');
@@ -64,7 +64,7 @@ describe('admin theme persistence and system preference', () => {
   });
 
   it('restores an explicit stored theme and applies it before the component renders', () => {
-    localStorage.setItem('plfr-admin-theme', 'light');
+    localStorage.setItem('myslava-admin-theme', 'light');
     initializeAdminTheme();
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.documentElement.style.colorScheme).toBe('light');
@@ -93,7 +93,7 @@ describe('admin theme persistence and system preference', () => {
   });
 
   it('ignores invalid saved preferences and removes the media listener on unmount', () => {
-    localStorage.setItem('plfr-admin-theme', 'sepia');
+    localStorage.setItem('myslava-admin-theme', 'sepia');
     const media = mediaQuery(false);
     installMediaQuery(media);
     const view = render(<ThemeProbe />);

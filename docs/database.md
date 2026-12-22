@@ -46,9 +46,9 @@ edited old migration is refused by its checksum. There are no steps back: a rele
 | Role | Used by | May |
 |---|---|---|
 | `postgres` | first start, granting of rights, copies | everything |
-| `lighting_migrator` | migrations | own and change the tables |
-| `lighting_runtime` | the server | read and write data; reports and logs can only be added |
-| `lighting_bootstrap` | the command `first-admin` | add the first administrator, replace a password |
+| `myslava_migrator` | migrations | own and change the tables |
+| `myslava_runtime` | the server | read and write data; reports and logs can only be added |
+| `myslava_bootstrap` | the command `first-admin` | add the first administrator, replace a password |
 
 `database/production/init-roles.sh` creates them on the first start. `grant-application-roles.sql` sets the rights again with every
 release from a list, so a new table is closed until it is added there.

@@ -4,7 +4,7 @@
 #   access-link.sh show    prints the current links
 #   access-link.sh off     the sites are open to everybody
 set -euo pipefail
-env_file="$(realpath "${ENV_FILE:-/srv/lighting/.env}")"
+env_file="$(realpath "${ENV_FILE:-/srv/myslava/.env}")"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 setting() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }

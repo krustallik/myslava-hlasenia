@@ -1,0 +1,131 @@
+/* Pieces used on more than one page. */
+.primary,
+.secondary,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding: 0.5rem 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+}
+
+.secondary {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-control-border);
+}
+
+.danger {
+  color: var(--color-danger);
+  background: var(--color-surface);
+  border-color: currentColor;
+}
+
+.primary:hover {
+  filter: brightness(1.1);
+}
+
+.secondary:hover,
+.danger:hover {
+  background: var(--color-hover-bg);
+}
+
+.primary:disabled {
+  color: var(--color-muted);
+  background: var(--color-hover-bg);
+  border-color: var(--color-border);
+  filter: none;
+  cursor: not-allowed;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.danger:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+}
+
+.card h2,
+.card p {
+  margin: 0;
+}
+
+.card h2 {
+  font-size: 1.0625rem;
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.status {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  color: #fff;
+  background: #5c6670;
+  border-radius: 1rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.status[data-status='new'] {
+  background: #c62828;
+}
+
+.status[data-status='in_progress'] {
+  background: #a84a00;
+}
+
+.status[data-status='resolved'] {
+  background: #2e7d32;
+}
+
+.preview {
+  height: 11rem;
+  overflow: hidden;
+  border-radius: 0.625rem;
+}
+
+.card address {
+  font-style: normal;
+  line-height: 1.8;
+}
+
+.subtitle {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}

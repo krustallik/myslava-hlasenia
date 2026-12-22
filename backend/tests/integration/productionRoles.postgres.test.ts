@@ -69,18 +69,18 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       }
       await maintenance.query(initialProvisioningSql);
       applicationRolesProvisioned = true;
-      await maintenance.query(`ALTER ROLE lighting_migrator PASSWORD '${syntheticRolePasswords.migrator}'`);
-      await maintenance.query(`ALTER ROLE lighting_runtime PASSWORD '${syntheticRolePasswords.runtime}'`);
-      await maintenance.query(`ALTER ROLE lighting_bootstrap PASSWORD '${syntheticRolePasswords.bootstrap}'`);
+      await maintenance.query(`ALTER ROLE myslava_migrator PASSWORD '${syntheticRolePasswords.migrator}'`);
+      await maintenance.query(`ALTER ROLE myslava_runtime PASSWORD '${syntheticRolePasswords.runtime}'`);
+      await maintenance.query(`ALTER ROLE myslava_bootstrap PASSWORD '${syntheticRolePasswords.bootstrap}'`);
       await maintenance.query(`CREATE DATABASE ${databaseName}`);
       databaseProvisioned = true;
     } catch (error) {
       try {
         if (databaseProvisioned) await maintenance.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
         if (applicationRolesProvisioned) {
-          await maintenance.query('DROP ROLE lighting_bootstrap');
-          await maintenance.query('DROP ROLE lighting_runtime');
-          await maintenance.query('DROP ROLE lighting_migrator');
+          await maintenance.query('DROP ROLE myslava_bootstrap');
+          await maintenance.query('DROP ROLE myslava_runtime');
+          await maintenance.query('DROP ROLE myslava_migrator');
         }
       } finally {
         await maintenance.end();
@@ -91,8 +91,8 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     const admin = createAdminPool(databaseName);
     await admin.query('CREATE EXTENSION IF NOT EXISTS postgis');
     await admin.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
-    await admin.query(`GRANT CONNECT ON DATABASE ${databaseName} TO lighting_migrator`);
-    await admin.query('GRANT USAGE, CREATE ON SCHEMA public TO lighting_migrator');
+    await admin.query(`GRANT CONNECT ON DATABASE ${databaseName} TO myslava_migrator`);
+    await admin.query('GRANT USAGE, CREATE ON SCHEMA public TO myslava_migrator');
 
     const host = required('DB_HOST');
     const port = required('DB_PORT');
@@ -101,7 +101,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       MIGRATION_DB_HOST: host,
       MIGRATION_DB_PORT: port,
       MIGRATION_DB_NAME: databaseName,
-      MIGRATION_DB_USER: 'lighting_migrator',
+      MIGRATION_DB_USER: 'myslava_migrator',
       MIGRATION_DB_PASSWORD: syntheticRolePasswords.migrator,
     });
     pools = {
@@ -111,7 +111,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         host,
         port: Number(port),
         database: databaseName,
-        user: 'lighting_runtime',
+        user: 'myslava_runtime',
         password: syntheticRolePasswords.runtime,
         max: 2,
       }),
@@ -120,7 +120,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         BOOTSTRAP_DB_HOST: host,
         BOOTSTRAP_DB_PORT: port,
         BOOTSTRAP_DB_NAME: databaseName,
-        BOOTSTRAP_DB_USER: 'lighting_bootstrap',
+        BOOTSTRAP_DB_USER: 'myslava_bootstrap',
         BOOTSTRAP_DB_PASSWORD: syntheticRolePasswords.bootstrap,
       }),
       databaseName,
@@ -141,9 +141,9 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     const maintenance = createAdminPool('postgres');
     try {
       await maintenance.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
-      await maintenance.query('DROP ROLE lighting_bootstrap');
-      await maintenance.query('DROP ROLE lighting_runtime');
-      await maintenance.query('DROP ROLE lighting_migrator');
+      await maintenance.query('DROP ROLE myslava_bootstrap');
+      await maintenance.query('DROP ROLE myslava_runtime');
+      await maintenance.query('DROP ROLE myslava_migrator');
     } finally {
       await maintenance.end();
     }
@@ -160,9 +160,9 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       pools!.bootstrap.query<{ current_user: string }>('SELECT current_user'),
     ]);
     expect(roleIdentities.map((result) => result.rows[0]?.current_user)).toEqual([
-      'lighting_migrator',
-      'lighting_runtime',
-      'lighting_bootstrap',
+      'myslava_migrator',
+      'myslava_runtime',
+      'myslava_bootstrap',
     ]);
 
     // The history of a report can only grow, and a stored photograph cannot be exchanged for another.
@@ -272,16 +272,16 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       [reservedRoleNames],
     );
     expect(effective.rows).toEqual([
-      { role: 'lighting_bootstrap', db_create: false, schema_create: false },
-      { role: 'lighting_migrator', db_create: false, schema_create: true },
-      { role: 'lighting_runtime', db_create: false, schema_create: false },
+      { role: 'myslava_bootstrap', db_create: false, schema_create: false },
+      { role: 'myslava_migrator', db_create: false, schema_create: true },
+      { role: 'myslava_runtime', db_create: false, schema_create: false },
     ]);
 
     await expectRoleGrantRejection(pools!.runtime, 'P0001');
     await expectRoleGrantRejection(pools!.bootstrap, 'P0001');
-    await pools!.admin.query('ALTER ROLE lighting_runtime CREATEDB');
+    await pools!.admin.query('ALTER ROLE myslava_runtime CREATEDB');
     await expectRoleGrantRejection(pools!.admin, 'P0001');
-    await pools!.admin.query('ALTER ROLE lighting_runtime NOCREATEDB');
+    await pools!.admin.query('ALTER ROLE myslava_runtime NOCREATEDB');
     await applyRoleGrants();
   });
 
@@ -292,10 +292,10 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     try {
       await pools!.admin.query(`CREATE ROLE ${privilegedParent} NOLOGIN CREATEDB`);
       parentCreated = true;
-      await pools!.admin.query(`GRANT ${privilegedParent} TO lighting_runtime`);
+      await pools!.admin.query(`GRANT ${privilegedParent} TO myslava_runtime`);
       await expectRoleGrantRejection(pools!.admin, 'P0001');
       const membership = await pools!.admin.query<{ member: boolean; can_create_db: boolean }>(
-        `SELECT pg_has_role('lighting_runtime', $1, 'MEMBER') AS member,
+        `SELECT pg_has_role('myslava_runtime', $1, 'MEMBER') AS member,
                 (SELECT rolcreatedb FROM pg_roles WHERE rolname = $1) AS can_create_db`,
         [privilegedParent],
       );
@@ -310,7 +310,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       try {
         await runtimeClient.query('RESET ROLE');
         if (parentCreated) {
-          await pools!.admin.query(`REVOKE ${privilegedParent} FROM lighting_runtime`);
+          await pools!.admin.query(`REVOKE ${privilegedParent} FROM myslava_runtime`);
           await expect(runtimeClient.query(`SET ROLE ${privilegedParent}`)).rejects.toMatchObject({ code: '42501' });
         }
       } finally {
@@ -322,7 +322,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
   });
 
   it('reapplies application grants after the retired bootstrap role is NOLOGIN', async () => {
-    await pools!.admin.query('ALTER ROLE lighting_bootstrap NOLOGIN');
+    await pools!.admin.query('ALTER ROLE myslava_bootstrap NOLOGIN');
     try {
       await applyRoleGrants();
 
@@ -331,9 +331,9 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         runtime_login: boolean;
         runtime_can_delete_reports: boolean;
       }>(
-        `SELECT (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'lighting_bootstrap') AS bootstrap_login,
-                (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'lighting_runtime') AS runtime_login,
-                has_table_privilege('lighting_runtime', 'public.reports', 'DELETE') AS runtime_can_delete_reports`,
+        `SELECT (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'myslava_bootstrap') AS bootstrap_login,
+                (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'myslava_runtime') AS runtime_login,
+                has_table_privilege('myslava_runtime', 'public.reports', 'DELETE') AS runtime_can_delete_reports`,
       );
       expect(state.rows).toEqual([
         {
@@ -343,7 +343,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         },
       ]);
 
-      for (const roleName of ['lighting_migrator', 'lighting_runtime']) {
+      for (const roleName of ['myslava_migrator', 'myslava_runtime']) {
         await pools!.admin.query(`ALTER ROLE ${roleName} NOLOGIN`);
         try {
           await expectRoleGrantRejection(pools!.admin, 'P0001');
@@ -352,7 +352,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         }
       }
     } finally {
-      await pools!.admin.query('ALTER ROLE lighting_bootstrap LOGIN');
+      await pools!.admin.query('ALTER ROLE myslava_bootstrap LOGIN');
     }
   });
 
@@ -409,7 +409,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     ).toEqual([{ entity_id: firstAdminId }]);
   });
 
-  it('supports representative inventory, import, audit, and export operations as lighting_runtime', async () => {
+  it('supports representative inventory, import, audit, and export operations as myslava_runtime', async () => {
     expect(firstAdminId).toBeDefined();
     const envKeys = ['NODE_ENV', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'] as const;
     const previousEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
@@ -417,7 +417,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     process.env.DB_HOST = required('DB_HOST');
     process.env.DB_PORT = required('DB_PORT');
     process.env.DB_NAME = pools!.databaseName;
-    process.env.DB_USER = 'lighting_runtime';
+    process.env.DB_USER = 'myslava_runtime';
     process.env.DB_PASSWORD = syntheticRolePasswords.runtime;
     vi.resetModules();
 
@@ -594,7 +594,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       await changes.deleteReport(number, actor);
 
       const runtimeIdentity = await runtimePool.query<{ current_user: string }>('SELECT current_user');
-      expect(runtimeIdentity.rows[0]?.current_user).toBe('lighting_runtime');
+      expect(runtimeIdentity.rows[0]?.current_user).toBe('myslava_runtime');
     } finally {
       if (workerStarted) {
         const workerModule = await import('../../src/services/streetLightsImport/importQueueWorker.js');
@@ -617,7 +617,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       BOOTSTRAP_DB_HOST: required('DB_HOST'),
       BOOTSTRAP_DB_PORT: required('DB_PORT'),
       BOOTSTRAP_DB_NAME: pools!.databaseName,
-      BOOTSTRAP_DB_USER: 'lighting_bootstrap',
+      BOOTSTRAP_DB_USER: 'myslava_bootstrap',
       BOOTSTRAP_DB_PASSWORD: syntheticRolePasswords.bootstrap,
     };
     const secondBootstrap = createFirstAdminPool(env);
@@ -646,7 +646,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
   it('rolls back admin creation if bootstrap audit insertion is denied', async () => {
     await clearBootstrapRows();
     await pools!.admin.query(
-      'REVOKE INSERT (admin_id, action, entity_type, entity_id, details) ON TABLE public.admin_activity_logs FROM lighting_bootstrap',
+      'REVOKE INSERT (admin_id, action, entity_type, entity_id, details) ON TABLE public.admin_activity_logs FROM myslava_bootstrap',
     );
     await expect(
       createFirstAdmin(pools!.bootstrap, {

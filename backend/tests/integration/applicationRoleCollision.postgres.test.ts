@@ -24,18 +24,18 @@ describe.skipIf(!databaseTestsEnabled)('production role-provisioning collision g
     await maintenance.query(`CREATE ROLE ${parentRole} NOLOGIN CREATEDB`);
     createdParentRole = true;
     await maintenance.query(
-      'CREATE ROLE lighting_runtime LOGIN NOINHERIT CREATEDB NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS',
+      'CREATE ROLE myslava_runtime LOGIN NOINHERIT CREATEDB NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS',
     );
     createdRuntimeRole = true;
-    await maintenance.query(`GRANT ${parentRole} TO lighting_runtime`);
+    await maintenance.query(`GRANT ${parentRole} TO myslava_runtime`);
   }, 30_000);
 
   afterAll(async () => {
     if (!maintenance) return;
     try {
       if (createdRuntimeRole) {
-        await maintenance.query(`REVOKE ${parentRole} FROM lighting_runtime`);
-        await maintenance.query('DROP ROLE lighting_runtime');
+        await maintenance.query(`REVOKE ${parentRole} FROM myslava_runtime`);
+        await maintenance.query('DROP ROLE myslava_runtime');
       }
       if (createdParentRole) await maintenance.query(`DROP ROLE ${parentRole}`);
     } finally {
@@ -51,9 +51,9 @@ describe.skipIf(!databaseTestsEnabled)('production role-provisioning collision g
                 SELECT 1 FROM pg_auth_members m
                 JOIN pg_roles granted ON granted.oid = m.roleid
                 JOIN pg_roles member ON member.oid = m.member
-                WHERE granted.rolname = $1 AND member.rolname = 'lighting_runtime'
+                WHERE granted.rolname = $1 AND member.rolname = 'myslava_runtime'
               ) AS member
-         FROM pg_roles runtime WHERE runtime.rolname = 'lighting_runtime'`,
+         FROM pg_roles runtime WHERE runtime.rolname = 'myslava_runtime'`,
       [parentRole],
     );
     expect(before.rows).toEqual([{ rolcreatedb: true, member: true }]);
@@ -72,10 +72,10 @@ describe.skipIf(!databaseTestsEnabled)('production role-provisioning collision g
                 SELECT 1 FROM pg_auth_members m
                 JOIN pg_roles granted ON granted.oid = m.roleid
                 JOIN pg_roles member ON member.oid = m.member
-                WHERE granted.rolname = $1 AND member.rolname = 'lighting_runtime'
+                WHERE granted.rolname = $1 AND member.rolname = 'myslava_runtime'
               ) AS member,
               (SELECT count(*)::text FROM pg_roles WHERE rolname = ANY($2::text[])) AS role_count
-         FROM pg_roles runtime WHERE runtime.rolname = 'lighting_runtime'`,
+         FROM pg_roles runtime WHERE runtime.rolname = 'myslava_runtime'`,
       [parentRole, reservedRoleNames],
     );
     expect(after.rows).toEqual([{ rolcreatedb: true, member: true, role_count: '1' }]);

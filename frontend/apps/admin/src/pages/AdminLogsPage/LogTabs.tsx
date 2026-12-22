@@ -5,7 +5,6 @@ const TABS = [
   { key: 'activity', label: 'Admin aktivity' },
   { key: 'inventory', label: 'Zmeny inventára' },
   { key: 'imports', label: 'Importy' },
-  { key: 'forwarding', label: 'Odoslané do AUSEMIO' },
 ] as const;
 
 export type LogTab = (typeof TABS)[number]['key'];

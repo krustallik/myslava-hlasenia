@@ -1,5 +1,5 @@
 export type ColorScheme = 'light' | 'dark';
-export const THEME_STORAGE_KEY = 'public-map-theme';
+const THEME_STORAGE_KEY = 'myslava-theme';
 
 export function readStoredScheme(): ColorScheme | null {
   try {

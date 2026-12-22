@@ -10,10 +10,10 @@ for part in db backend web; do
     backend) dockerfile=backend/Dockerfile.production ;;
     web) dockerfile=frontend/Dockerfile.production ;;
   esac
-  docker build --quiet --pull -t "lighting-scan-$part" -f "$dockerfile" .
+  docker build --quiet --pull -t "myslava-scan-$part" -f "$dockerfile" .
   # gosu only hands the start of PostgreSQL over to its user; the parts of Go it is reported for never run.
-  MSYS_NO_PATHCONV=1 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v lighting-trivy-cache:/root/.cache "$trivy" \
+  MSYS_NO_PATHCONV=1 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v myslava-trivy-cache:/root/.cache "$trivy" \
     image --quiet --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --skip-files usr/local/bin/gosu \
-    --exit-code 1 "lighting-scan-$part" || failed=1
+    --exit-code 1 "myslava-scan-$part" || failed=1
 done
 exit "$failed"

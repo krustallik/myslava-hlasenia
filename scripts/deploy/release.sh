@@ -42,5 +42,5 @@ compose run --rm migrations
 as_database_admin "-f /production-sql/grant-application-roles.sql"
 compose up -d --wait --remove-orphans backend web
 compose up -d backup
-docker image prune -f --filter label=org.public-lighting.application >/dev/null
+docker image prune -f --filter label=org.myslava.application >/dev/null
 echo "Running: $(git rev-parse --short HEAD)"

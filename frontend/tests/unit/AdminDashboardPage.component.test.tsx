@@ -1,109 +1,76 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach } from 'vitest';
-import type { FaultReportHistoryRow } from '@admin/types/admin';
 import { AdminDashboardPage } from '@admin/pages/AdminDashboardPage/AdminDashboardPage';
 
-const { getDashboardOverview, getEmailVerificationSetting, getAusemioForwardingSetting } = vi.hoisted(() => ({
+const { getDashboardOverview, getRetention, setRetention } = vi.hoisted(() => ({
   getDashboardOverview: vi.fn(),
-  getEmailVerificationSetting: vi.fn(),
-  getAusemioForwardingSetting: vi.fn(),
+  getRetention: vi.fn(),
+  setRetention: vi.fn(),
 }));
-vi.mock('@admin/services/adminApi', () => ({
-  adminApi: { getDashboardOverview, getEmailVerificationSetting, getAusemioForwardingSetting },
-}));
+vi.mock('@admin/services/adminApi', () => ({ adminApi: { getDashboardOverview, getRetention, setRetention } }));
 
-afterEach(cleanup);
+const OVERVIEW = { lamps: 255, newReports: 2, inProgress: 6, lampMonth: 12, disorderMonth: 31, recent: [] };
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 beforeEach(() => {
-  getDashboardOverview.mockResolvedValue({
-    inventoryTotal: 255,
-    reports24h: 2,
-    reports7d: 6,
-    reports30d: 12,
-    recent: [],
-  });
-  getEmailVerificationSetting.mockResolvedValue({ enabled: true, mailConfigured: true });
-  getAusemioForwardingSetting.mockResolvedValue({
-    enabled: false,
-    allowed: false,
-    target: 'https://city.test/public_issues',
-  });
+  setRetention.mockReset();
+  getDashboardOverview.mockResolvedValue(OVERVIEW);
+  getRetention.mockResolvedValue({ days: 180, min: 30, max: 365, limitDays: 730 });
 });
 
 describe('AdminDashboardPage', () => {
-  it('presents actual dashboard metrics and supported destinations', async () => {
+  it('shows what waits for the office, each number leading to the same reports', async () => {
     render(
       <MemoryRouter>
         <AdminDashboardPage />
       </MemoryRouter>,
     );
-
-    expect(screen.getByRole('heading', { name: 'Prehľad verejného osvetlenia' })).toBeTruthy();
-    expect((await screen.findByRole('link', { name: /^Svetelné body/ })).getAttribute('href')).toBe('/street-lights');
-    expect(screen.queryByRole('link', { name: 'Import údajov' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Štatistiky hlásení' })).toBeNull();
-    for (const [name, period] of [
-      ['24 hodín', '24h'],
-      ['7 dní', '7d'],
-      ['30 dní', '30d'],
+    await screen.findByRole('group', { name: 'Súhrnné údaje' });
+    for (const [name, target] of [
+      ['Nové hlásenia2', '/reports?status=new'],
+      ['Rieši sa6', '/reports?status=in_progress'],
+      ['Lampy za mesiac12', '/reports?kind=lamp&period=month&status=all'],
+      ['Neporiadok za mesiac31', '/reports?kind=disorder&period=month&status=all'],
     ]) {
-      expect(screen.getByRole('link', { name: new RegExp(`^Hlásenia za ${name}`) }).getAttribute('href')).toBe(
-        `/reports?period=${period}`,
-      );
+      expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(target);
     }
-    await waitFor(() => expect(screen.getByText('255')).toBeTruthy());
-    expect(screen.getByText('Zatiaľ bez hlásení')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Export/ })).toBeTruthy();
+    expect(screen.getByText('Zatiaľ neprišlo žiadne hlásenie.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Import svetelných bodov' })).toBeTruthy();
-    expect(await screen.findByRole('checkbox', { name: /Overovať e-mail/ })).toBeTruthy();
   });
 
-  it('renders inventory, custom-coordinate and manual locations without exposing public details', async () => {
-    const row = (overrides: Partial<FaultReportHistoryRow>): FaultReportHistoryRow => ({
-      id: crypto.randomUUID(),
-      submitted_at: '2026-10-30T16:04:00.000Z',
-      service_code: 2,
-      fault_type_code: 'Q1',
-      light_point_id: null,
-      inventory_number: null,
-      latitude: null,
-      longitude: null,
-      automatic_notes: [],
-      delivery_status: null,
-      delivery_code: null,
-      ...overrides,
-    });
-    getDashboardOverview.mockResolvedValueOnce({
-      inventoryTotal: 3,
-      reports24h: 1,
-      reports7d: 2,
-      reports30d: 3,
-      recent: [
-        row({ id: 'history-light', light_point_id: 269, inventory_number: '20557' }),
-        row({ id: 'history-deleted', light_point_id: 270 }),
-        row({ id: 'history-coordinates', latitude: 48.123456, longitude: 21.987654, fault_type_code: null }),
-        row({ id: 'history-manual', automatic_notes: ['Predchádzajúce hlásenie: 1.'] }),
-      ],
-    });
-
+  it('asks before a shorter time deletes personal data, and refuses a number outside the limits', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    setRetention.mockResolvedValue({ days: 60, min: 30, max: 365, limitDays: 730 });
     render(
       <MemoryRouter>
         <AdminDashboardPage />
       </MemoryRouter>,
     );
+    const days = await screen.findByLabelText('Vymazať po uzavretí hlásenia (dni)');
+    const save = screen.getByRole('button', { name: 'Uložiť' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
 
-    expect((await screen.findByRole('link', { name: '20557' })).getAttribute('href')).toBe('/street-lights/269');
-    expect(screen.getByText('Odstránený bod (ID 270)')).toBeTruthy();
-    expect(screen.getByText('48.12346, 21.98765')).toBeTruthy();
-    expect(screen.getByText('Miesto zadané ručne')).toBeTruthy();
-    expect(screen.getByText('Predchádzajúce hlásenie: 1.')).toBeTruthy();
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/email|phone|опис/i)).toBeNull();
-    // Reports carry no locality any more, so the table has no locality column.
-    expect(screen.queryByRole('columnheader', { name: 'Lokalita' })).toBeNull();
+    await user.clear(days);
+    await user.type(days, '29');
+    await user.click(save);
+    expect(screen.getByRole('alert').textContent).toBe('Zadajte celé číslo od 30 do 365.');
+
+    await user.clear(days);
+    await user.type(days, '60');
+    await user.click(save);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(setRetention).not.toHaveBeenCalled();
+    await user.click(save);
+    await waitFor(() => expect(setRetention).toHaveBeenCalledWith(60));
+    expect(await screen.findByText('Uložené.')).toBeTruthy();
   });
 
   it.each([
@@ -117,18 +84,12 @@ describe('AdminDashboardPage', () => {
       </MemoryRouter>,
     );
     expect((await screen.findByRole('alert')).textContent).toContain(message);
-    expect(screen.queryByLabelText('Súhrnné údaje')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Súhrnné údaje' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Skúsiť znova' })).toBeTruthy();
   });
 
   it('keeps the loading status until the overview request settles', async () => {
-    let resolve!: (value: {
-      inventoryTotal: number;
-      reports24h: number;
-      reports7d: number;
-      reports30d: number;
-      recent: [];
-    }) => void;
+    let resolve!: (value: typeof OVERVIEW) => void;
     getDashboardOverview.mockReturnValueOnce(
       new Promise((done) => {
         resolve = done;
@@ -140,7 +101,7 @@ describe('AdminDashboardPage', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('status').textContent).toContain('Načítavam prehľad');
-    resolve({ inventoryTotal: 0, reports24h: 0, reports7d: 0, reports30d: 0, recent: [] });
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    resolve(OVERVIEW);
+    await waitFor(() => expect(screen.queryByText(/Načítavam prehľad/)).toBeNull());
   });
 });

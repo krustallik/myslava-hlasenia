@@ -59,7 +59,11 @@ describe('admin API client', () => {
     });
     await adminApi.getStreetLight(18);
     await adminApi.createStreetLight({ inventoryNumber: 'INV-18', latitude: 48.7, longitude: 21.2 });
-    await adminApi.updateStreetLight(18, { inventoryNumber: 'INV-18A' });
+    await adminApi.updateStreetLight(
+      18,
+      { inventoryNumber: 'INV-18A', latitude: 48.7, longitude: 21.2 },
+      '2026-10-01T10:00:00.000Z',
+    );
     await adminApi.deleteStreetLight(18);
 
     const listUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://site.test');
@@ -78,7 +82,12 @@ describe('admin API client', () => {
       latitude: 48.7,
       longitude: 21.2,
     });
-    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ inventory_number: 'INV-18A' });
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({
+      inventory_number: 'INV-18A',
+      latitude: 48.7,
+      longitude: 21.2,
+      updated_at: '2026-10-01T10:00:00.000Z',
+    });
     expect(fetchMock.mock.calls[4][1]?.method).toBe('DELETE');
   });
 
@@ -201,7 +210,7 @@ describe('admin API client', () => {
     expect(fetchMock.mock.calls[4][0]).toContain('/imports/71/rows?outcome=created&limit=12&cursor=9');
   });
 
-  it('downloads a filtered export through the authenticated API client and loads technical settings and logs', async () => {
+  it('downloads a filtered export through the authenticated API client and loads logs', async () => {
     fetchMock.mockImplementation(async (input) =>
       String(input).includes('/street-lights/export')
         ? new Response('id,inventory_number\r\n1,INV-1\r\n', {
@@ -230,7 +239,6 @@ describe('admin API client', () => {
     await adminApi.exportStreetLights('csv', { search: 'main street' });
     await adminApi.getActivityLogs();
     await adminApi.getImportBatches({ limit: 7, offset: 14 });
-    await adminApi.getIntegrationLogs();
 
     expect(anchor.rel).toBe('noopener');
     expect(anchor.href).toBe('blob:local-street-light-export');
@@ -242,7 +250,6 @@ describe('admin API client', () => {
     expect(fetchMock.mock.calls.slice(1).map(([url]) => new URL(url as string, 'http://site.test').pathname)).toEqual([
       '/api/admin/logs/activity',
       '/api/admin/logs/imports',
-      '/api/admin/logs/integration',
     ]);
     expect(fetchMock.mock.calls[2][0]).toContain('?limit=7&offset=14');
     expect(createObjectUrl).toHaveBeenCalledOnce();
@@ -309,15 +316,20 @@ describe('admin API client', () => {
     expect(fetchMock.mock.calls[2][0]).toMatch(/\/admin\/auth\/refresh$/);
   });
 
-  it('reads and writes the email-verification switch through the admin settings endpoint', async () => {
-    fetchMock.mockImplementation(async () =>
-      response({ success: true, data: { enabled: true, mailConfigured: true } }),
-    );
-    expect(await adminApi.getEmailVerificationSetting()).toEqual({ enabled: true, mailConfigured: true });
-    await adminApi.setEmailVerificationSetting(false);
+  it('sends the search for reports in the body, so names never reach an address or a server log', async () => {
+    fetchMock.mockImplementation(async () => response({ success: true, data: { items: [], total: 0 } }));
+    await adminApi.searchReports({ status: 'open', search: 'Nováková', page: 1, limit: 25 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/admin\/reports\/search$/);
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: 'open', search: 'Nováková' });
+  });
 
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/admin\/settings\/email-verification$/);
-    expect(fetchMock.mock.calls[1][0]).toMatch(/\/admin\/settings\/email-verification$/);
-    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ enabled: false }) });
+  it('asks for a photograph again after renewing an expired session', async () => {
+    fetchMock
+      .mockResolvedValueOnce(response({ message: 'expired' }, 401))
+      .mockResolvedValueOnce(response({ success: true, data: { refreshed: true } }))
+      .mockResolvedValueOnce(new Response('jpeg', { status: 200, headers: { 'Content-Type': 'image/jpeg' } }));
+    expect((await adminApi.getReportPhoto(7, 'photo-1', 'small')).size).toBe(4);
+    expect(fetchMock.mock.calls[2][0]).toMatch(/\/admin\/reports\/7\/photos\/photo-1\?size=small$/);
   });
 });

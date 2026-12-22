@@ -3,6 +3,17 @@ server_tokens off;
 client_max_body_size 17m;
 absolute_redirect off;
 
+# The lists of lamps and reports are long and compress to a tenth.
+gzip on;
+gzip_types text/css text/javascript application/javascript application/json image/svg+xml text/csv;
+gzip_min_length 1000;
+gzip_proxied any;
+gzip_vary on;
+
+# Without the address of the visitor, as the text about personal data promises, and without what follows "?".
+log_format no_address '$time_iso8601 $host "$request_method $uri" $status $request_time';
+access_log /var/log/nginx/access.log no_address;
+
 # With an ACCESS_KEY both sites answer only to a browser that has opened /vstup/<key> once; everybody else gets 404.
 map "${ACCESS_KEY}|$cookie_access|$uri" $closed {
   default 1;
@@ -14,7 +25,7 @@ map "${ACCESS_KEY}|$cookie_access|$uri" $closed {
 # Search engines have nothing to look for in the admin and in a half-filled form.
 map $host$request_uri $robots {
   "~^${ADMIN_HOST}/" noindex;
-  "~^[^/]+/(report|result)([?]|$)" noindex;
+  "~^[^/]+/(report|moje)([?]|$)" noindex;
 }
 
 server {

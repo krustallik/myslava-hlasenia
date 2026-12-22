@@ -74,7 +74,7 @@ Change it in `/srv/lighting/.env`, then run `scripts/deploy/release.sh /srv/ligh
 |---|---|
 | `JWT_SECRET` | Generate with `openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '='`. Everybody signs in again |
 | `SMTP_*`, `MAP_*`, `AUSEMIO_*` | Nothing else to do |
-| `DB_…_PASSWORD` | Change it in the database first: `lighting exec db psql -U postgres -c '\password lighting_runtime'` (`lighting_migrator`, `lighting_bootstrap`, `postgres`) |
+| `DB_…_PASSWORD` | Change it in the database first: `lighting exec db psql -U postgres -c '\password myslava_runtime'` (`myslava_migrator`, `myslava_bootstrap`, `postgres`) |
 | Key for releases | `ssh-keygen` a new one, run `scripts/deploy/prepare-server.sh <new public key>`, replace `DEPLOY_SSH_KEY` on GitHub |
 
 ## Reports do not reach the city

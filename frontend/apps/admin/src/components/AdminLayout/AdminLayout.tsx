@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { adminPath } from '@admin/config/adminRoutes';
 import { useAdminAuth } from '@admin/context/AdminAuthContext';
-import { useAusemioForwarding } from '@admin/hooks/useAusemioForwarding';
 import { useAdminTheme } from '@admin/hooks/useAdminTheme';
 import styles from './AdminLayout.module.css';
 
 const links = [
   { to: adminPath(), label: 'Prehľad', end: true },
+  { to: adminPath('reports'), label: 'Hlásenia' },
   { to: adminPath('street-lights'), label: 'Svetelné body' },
-  { to: adminPath('reports'), label: 'Hlásenia porúch', end: true },
   { to: adminPath('logs'), label: 'Záznamy', end: true },
   { to: adminPath('accounts'), label: 'Administrátori', end: true },
 ];
@@ -17,7 +16,6 @@ const links = [
 export function AdminLayout() {
   const { admin, logout } = useAdminAuth();
   const [theme, chooseTheme] = useAdminTheme();
-  const { setting: forwarding } = useAusemioForwarding();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname, search } = useLocation();
 
@@ -32,7 +30,7 @@ export function AdminLayout() {
   return (
     <div className={styles.wrapper}>
       <header className={styles.topbar}>
-        <h2 className={styles.brand}>Admin panel</h2>
+        <h2 className={styles.brand}>Hlásenia Myslava</h2>
         <button
           type="button"
           className={styles.menuToggle}
@@ -79,16 +77,9 @@ export function AdminLayout() {
           </button>
         </div>
       </header>
-      {forwarding?.enabled && (
-        <p className={styles.liveBanner} role="status">
-          <strong>Odosielanie do AUSEMIO je zapnuté.</strong> Hlásenia obyvateľov idú mestu.{' '}
-          <NavLink to={adminPath()} end>
-            Vypnúť na prehľade
-          </NavLink>
-        </p>
-      )}
       <main className={styles.content}>
-        <Outlet />
+        {/* The maps follow the chosen look. */}
+        <Outlet context={theme} />
       </main>
     </div>
   );

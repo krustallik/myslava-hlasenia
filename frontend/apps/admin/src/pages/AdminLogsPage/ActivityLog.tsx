@@ -12,8 +12,10 @@ const ACTION_LABELS: Record<string, string> = {
   admin_deleted: 'Zmazanie účtu',
   first_admin_password_reset: 'Obnovenie hesla na serveri',
   bootstrap_admin_created: 'Vytvorenie prvého administrátora',
-  ausemio_forwarding_enabled: 'Zapnutie odosielania do AUSEMIO',
-  ausemio_forwarding_disabled: 'Vypnutie odosielania do AUSEMIO',
+  report_data_exported: 'Export osobných údajov hlásenia',
+  report_personal_data_removed: 'Vymazanie osobných údajov hlásenia',
+  report_deleted: 'Zmazanie hlásenia',
+  retention_changed: 'Zmena doby uchovávania osobných údajov',
 };
 
 /** Done by a command on the server, so no signed-in admin stands behind them. */
@@ -25,6 +27,7 @@ function adminName({ admin_username, action }: AdminActivityLog): string {
 
 function targetLabel({ entity_type, entity_id, entity_name }: AdminActivityLog): string {
   if (entity_type === 'light_point' && entity_id !== null) return `Svetelný bod #${entity_id}`;
+  if (entity_type === 'report' && entity_id !== null) return `Hlásenie č. ${entity_id}`;
   if (entity_name) return `Účet ${entity_name}`;
   if (entity_type === 'admin' && entity_id !== null) return `Účet #${entity_id}`;
   return '—';

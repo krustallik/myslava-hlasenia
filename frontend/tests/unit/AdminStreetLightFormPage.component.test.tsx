@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { AREA } from './support/area';
+import './support/leafletInJsdom';
 import { AdminStreetLightFormPage } from '@admin/pages/AdminStreetLightFormPage/AdminStreetLightFormPage';
 
 const { api } = vi.hoisted(() => ({
@@ -10,6 +12,7 @@ const { api } = vi.hoisted(() => ({
     getStreetLight: vi.fn(),
     createStreetLight: vi.fn(),
     updateStreetLight: vi.fn(),
+    getArea: vi.fn(),
   },
 }));
 vi.mock('@admin/services/adminApi', () => ({ adminApi: api }));
@@ -38,8 +41,10 @@ function renderForm(path = '/street-lights/new') {
     <MemoryRouter initialEntries={[path]}>
       <LocationProbe />
       <Routes>
-        <Route path="/street-lights/new" element={<AdminStreetLightFormPage />} />
-        <Route path="/street-lights/:id/edit" element={<AdminStreetLightFormPage />} />
+        <Route element={<Outlet context="light" />}>
+          <Route path="/street-lights/new" element={<AdminStreetLightFormPage />} />
+          <Route path="/street-lights/:id/edit" element={<AdminStreetLightFormPage />} />
+        </Route>
         <Route path="/street-lights/:id" element={<p>Detail svetelného bodu</p>} />
       </Routes>
     </MemoryRouter>,
@@ -56,6 +61,7 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
 
 describe('AdminStreetLightFormPage', () => {
   beforeEach(() => {
+    api.getArea.mockResolvedValue(AREA);
     api.getStreetLight.mockResolvedValue(light);
     api.createStreetLight.mockResolvedValue({ ...light, id: 20 });
     api.updateStreetLight.mockResolvedValue(light);
@@ -115,11 +121,11 @@ describe('AdminStreetLightFormPage', () => {
     await user.click(screen.getByRole('button', { name: 'Uložiť' }));
 
     await waitFor(() =>
-      expect(api.updateStreetLight).toHaveBeenCalledWith(19, {
-        inventoryNumber: 'SYN-LP-19-EDIT',
-        latitude: 48.7164,
-        longitude: 21.2611,
-      }),
+      expect(api.updateStreetLight).toHaveBeenCalledWith(
+        19,
+        { inventoryNumber: 'SYN-LP-19-EDIT', latitude: 48.7164, longitude: 21.2611 },
+        light.updated_at,
+      ),
     );
     expect(await screen.findByText('Detail svetelného bodu')).toBeTruthy();
   });
@@ -147,5 +153,17 @@ describe('AdminStreetLightFormPage', () => {
     expect(await screen.findByText(message)).toBeTruthy();
     expect(screen.getByLabelText('Číslo stožiara *')).toBeTruthy();
     expect(screen.getByLabelText('Aktuálna URL').textContent).toBe('/street-lights/new');
+  });
+
+  it('fills the coordinates from a click on the map and warns about a place outside Myslava', async () => {
+    renderForm();
+    const map = await screen.findByRole('region', { name: 'Mapa na výber polohy' });
+    await waitFor(() => expect(map.querySelector('.leaflet-container')).toBeTruthy());
+    fireEvent.click(map.querySelector('.leaflet-container')!, { clientX: 400, clientY: 300 });
+    const latitude = screen.getByLabelText('Zemepisná šírka *') as HTMLInputElement;
+    await waitFor(() => expect(Number(latitude.value)).toBeCloseTo(48.705, 2));
+    expect(screen.queryByText('Toto miesto je mimo Myslavy.')).toBeNull();
+    fireEvent.change(latitude, { target: { value: '48.9' } });
+    expect(await screen.findByText('Toto miesto je mimo Myslavy.')).toBeTruthy();
   });
 });

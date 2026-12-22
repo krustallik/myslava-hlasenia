@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { Position } from '@shared/map/area';
+import { LampPlacePicker } from '@admin/components/LampPlacePicker/LampPlacePicker';
 import { adminPath } from '@admin/config/adminRoutes';
 import { adminApi } from '@admin/services/adminApi';
 import {
@@ -18,11 +20,14 @@ export function AdminStreetLightFormPage() {
   const navigate = useNavigate();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
+  const [updatedAt, setUpdatedAt] = useState('');
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
     setError,
   } = useForm<StreetLightFormInput, unknown, StreetLightFormValues>({
@@ -44,15 +49,26 @@ export function AdminStreetLightFormPage() {
           latitude: Number(row.latitude),
           longitude: Number(row.longitude),
         });
+        setUpdatedAt(row.updated_at);
         setLoaded(true);
       })
       .catch((err) => setLoadError(errorMessage(err, 'Načítanie zlyhalo')));
   }, [id, reset]);
 
+  const pick = useCallback(
+    ({ latitude, longitude }: Position) => {
+      setValue('latitude', latitude, { shouldValidate: true });
+      setValue('longitude', longitude, { shouldValidate: true });
+    },
+    [setValue],
+  );
+  const [latitude, longitude] = watch(['latitude', 'longitude']).map((value) => (value === '' ? NaN : Number(value)));
+  const isOnEarth = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
+
   const onSubmit = async (values: StreetLightFormValues) => {
     try {
       if (isEdit && id) {
-        await adminApi.updateStreetLight(Number(id), values);
+        await adminApi.updateStreetLight(Number(id), values, updatedAt);
         void navigate(adminPath('street-lights', id));
       } else {
         const created = await adminApi.createStreetLight(values);
@@ -137,6 +153,8 @@ export function AdminStreetLightFormPage() {
             </span>
           )}
         </div>
+
+        <LampPlacePicker place={isOnEarth ? { latitude, longitude } : null} onPick={pick} />
 
         {errors.root && (
           <p className={styles.error} role="alert">

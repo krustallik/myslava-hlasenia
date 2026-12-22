@@ -7,7 +7,7 @@ set -euo pipefail
 
 main() {
   local env_file root file version
-  env_file="$(realpath "${ENV_FILE:-/srv/lighting/.env}")"
+  env_file="$(realpath "${ENV_FILE:-/srv/myslava/.env}")"
   root="$(dirname "$env_file")"
   cd "$(dirname "${BASH_SOURCE[0]}")/../.."
   compose() { docker compose --env-file "$env_file" -f docker-compose.production.yml "$@"; }
