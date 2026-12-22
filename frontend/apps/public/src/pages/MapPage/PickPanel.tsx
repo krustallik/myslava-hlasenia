@@ -12,6 +12,9 @@ interface Props {
   onConfirm: (place: Position) => void;
 }
 
+/** Close enough to tell one house from another. */
+const PICK_ZOOM = 17;
+
 /** About a metre; more digits would only pretend to be exact. */
 const round = (degrees: number) => Number(degrees.toFixed(5));
 
@@ -29,8 +32,11 @@ export function PickPanel({ map, area, onCancel, onConfirm }: Props) {
 
   useEffect(() => {
     const follow = () => setPlace(centerOf(map));
-    const moveHere = ({ latlng }: L.LeafletMouseEvent) => map.panTo(latlng);
+    // From far away the edge of the area could not get under the pin, because the map does not move that far.
+    const closer = () => Math.max(map.getZoom(), PICK_ZOOM);
+    const moveHere = ({ latlng }: L.LeafletMouseEvent) => map.setView(latlng, closer());
     map.on('move', follow).on('click', moveHere);
+    map.setZoom(closer());
     heading.current?.focus();
     return () => {
       map.off('move', follow).off('click', moveHere);

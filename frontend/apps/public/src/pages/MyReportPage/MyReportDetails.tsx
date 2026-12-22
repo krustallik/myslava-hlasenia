@@ -74,7 +74,7 @@ export function MyReportDetails({ token, report, area }: Props) {
         </p>
         {report.description && <p className={styles.text}>{report.description}</p>}
         {area && (
-          <div className={ui.preview} role="img" aria-label={text.place}>
+          <div className={ui.preview}>
             <PlacePreview
               area={area}
               theme={theme}

@@ -33,7 +33,7 @@ export function ReportFacts({ report }: { report: ReportDetail }) {
     <section className={shared.card}>
       <h2 className={styles.title}>Opis od obyvateľa</h2>
       <p className={styles.text}>{description ?? '—'}</p>
-      <div className={styles.map} aria-hidden="true">
+      <div className={styles.map}>
         {area && (
           <PlacePreview
             area={area}

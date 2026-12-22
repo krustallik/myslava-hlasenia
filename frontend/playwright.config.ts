@@ -10,6 +10,13 @@ const browserArgs = [
   '--no-proxy-server',
 ];
 
+/** No test may ask a real map server for pictures. */
+const TILES = {
+  VITE_MAP_TILE_URL: 'https://synthetic.invalid/tiles/light/{z}/{x}/{y}.png',
+  VITE_MAP_TILE_URL_DARK: 'https://synthetic.invalid/tiles/dark/{z}/{x}/{y}.png',
+  VITE_MAP_ATTRIBUTION: 'Synthetic local tiles',
+};
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -58,11 +65,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: false,
       timeout: 30_000,
-      env: {
-        VITE_MAP_TILE_URL: 'https://synthetic.invalid/tiles/light/{z}/{x}/{y}.png',
-        VITE_MAP_TILE_URL_DARK: 'https://synthetic.invalid/tiles/dark/{z}/{x}/{y}.png',
-        VITE_MAP_ATTRIBUTION: 'Synthetic local tiles',
-      },
+      env: TILES,
       stdout: 'pipe',
       stderr: 'pipe',
     },
@@ -72,6 +75,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:5174',
       reuseExistingServer: false,
       timeout: 30_000,
+      env: TILES,
       stdout: 'pipe',
       stderr: 'pipe',
     },

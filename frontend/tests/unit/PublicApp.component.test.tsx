@@ -254,7 +254,7 @@ it('explains the personal data with the time set by the office, in both language
   answers['GET /site'] = () => json({ success: true, data: { ...SITE, retention: { days: 91, limitDays: 730 } } });
   open('/info');
   expect(await screen.findByText(/automaticky vymaže 91 dní po uzavretí/)).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'English' }));
+  await user.click(screen.getByRole('button', { name: 'EN – English' }));
   expect(await screen.findByText(/91 days/)).toBeTruthy();
   expect(document.documentElement.lang).toBe('en');
   expect(localStorage.getItem('myslava-locale')).toBe('en');

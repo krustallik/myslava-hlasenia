@@ -30,11 +30,6 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.sectionTitle {
-  margin: var(--space-lg) 0 var(--space-md);
-  font-size: 1.25rem;
-}
-
 .card {
   padding: var(--space-lg);
   background: var(--color-surface);

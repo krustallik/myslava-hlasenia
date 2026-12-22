@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type L from 'leaflet';
 import type { Area, Position } from './area';
 import { BaseMap } from './BaseMap';
+import styles from './BaseMap.module.css';
 import { useHighlight, useMarkers, type MapPoint } from './useMarkers';
 
 interface Props {
@@ -25,14 +26,17 @@ export function PlacePreview({ area, theme, point }: Props) {
   useMarkers(map, points, nothing);
   useHighlight(map, center);
   return (
-    <BaseMap
-      key={`${latitude} ${longitude}`}
-      area={area}
-      theme={theme}
-      labels={STILL}
-      view={{ center, zoom: 17 }}
-      still
-      onReady={setMap}
-    />
+    // Only a picture: nothing in it can be pressed or read out, the page says the same in words.
+    <div className={styles.still} ref={(element) => element?.setAttribute('inert', '')}>
+      <BaseMap
+        key={`${latitude} ${longitude}`}
+        area={area}
+        theme={theme}
+        labels={STILL}
+        view={{ center, zoom: 17 }}
+        still
+        onReady={setMap}
+      />
+    </div>
   );
 }

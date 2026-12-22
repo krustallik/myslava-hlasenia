@@ -16,6 +16,15 @@ export interface MapPoint extends Position {
   label: string;
 }
 
+const LOOKS: Record<MarkerLook, string> = {
+  lamp: styles.lamp,
+  reported: styles.reported,
+  new: styles.new,
+  in_progress: styles.in_progress,
+  resolved: styles.resolved,
+  rejected: styles.rejected,
+};
+
 const DOT = 26;
 const SIGN = 36;
 
@@ -24,7 +33,7 @@ function pointIcon({ look, icon }: Pick<MapPoint, 'look' | 'icon'>): L.DivIcon {
   const inner = document.createElement('span');
   inner.textContent = icon ?? '';
   return L.divIcon({
-    className: `${styles.marker} ${icon ? styles.sign : styles.dot} ${styles[look]}`,
+    className: `${styles.marker} ${icon ? styles.sign : styles.dot} ${LOOKS[look]}`,
     html: inner,
     iconSize: [size, size],
   });

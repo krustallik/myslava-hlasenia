@@ -7,6 +7,7 @@ import { createReportUpload, type ReportUploadLimits } from './middleware/report
 import adminRoutes from './routes/admin.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import { createPublicRouter } from './routes/publicReports.routes.js';
+import siteRoutes from './routes/site.routes.js';
 import { createProxyTrustPredicate, parseTrustedProxyCidrs } from './security/clientAddress.js';
 
 export interface AppOptions {
@@ -29,7 +30,7 @@ export function createApp(env: Record<string, string | undefined> = process.env,
     next();
   });
   app.use('/api', createHostBoundary(runtimeConfig, 'either'));
-  app.use('/api', healthRoutes);
+  app.use('/api', healthRoutes, siteRoutes);
 
   app.use('/api/admin', createHostBoundary(runtimeConfig, 'admin'), createAdminCsrfGuard(runtimeConfig), adminRoutes);
   app.use(

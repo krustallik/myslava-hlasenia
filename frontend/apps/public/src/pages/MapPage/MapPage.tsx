@@ -19,7 +19,6 @@ import { PickPanel } from './PickPanel';
 import styles from './MapPage.module.css';
 
 const PERIODS: Period[] = ['month', 'half-year', 'year', 'all'];
-const PICK_ZOOM = 17;
 const NO_POINTS: MapPoint[] = [];
 
 /** Coming back from the form shows the same part of the map. */
@@ -103,7 +102,6 @@ export function MapPage() {
     );
   };
   const startPicking = () => {
-    if (map && map.getZoom() < PICK_ZOOM) map.setZoom(PICK_ZOOM);
     // A new entry in the history: "Back" on a phone cancels the choice instead of leaving the site.
     change({ pick: '1' }, false);
   };

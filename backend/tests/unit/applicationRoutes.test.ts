@@ -1,7 +1,12 @@
 import { createServer, request as nodeHttpRequest, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
+
+vi.mock('../../src/services/appSettings.service.js', async (original) => ({
+  ...(await original<object>()),
+  getRetentionDays: () => Promise.resolve(180),
+}));
 
 let server: Server | undefined;
 
@@ -33,7 +38,9 @@ async function stopServer(): Promise<void> {
   });
 }
 
-function postWithHost(path: string, host: string): Promise<number> {
+const postWithHost = (path: string, host: string) => statusWithHost('POST', path, host);
+
+function statusWithHost(method: string, path: string, host: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const address = server?.address() as AddressInfo;
     const request = nodeHttpRequest(
@@ -41,7 +48,7 @@ function postWithHost(path: string, host: string): Promise<number> {
         hostname: '127.0.0.1',
         port: address.port,
         path,
-        method: 'POST',
+        method,
         headers: { host },
       },
       (response: IncomingMessage) => {
@@ -79,5 +86,16 @@ describe('the report endpoint', () => {
     expect(await postWithHost('/api/reports', 'mapa.example.sk')).toBe(400);
     expect(await postWithHost('/api/reports', 'admin.example.sk')).toBe(403);
     expect(await postWithHost('/api/reports', 'another.example.sk')).toBe(403);
+  });
+});
+
+describe('the border of Myslava and the retention time', () => {
+  it('are read by both sites, while the other public answers stay on the public one', async () => {
+    await startServer(productionTestEnv);
+    expect(await statusWithHost('GET', '/api/site', 'mapa.example.sk')).toBe(200);
+    expect(await statusWithHost('GET', '/api/site', 'admin.example.sk')).toBe(200);
+    expect(await statusWithHost('GET', '/api/site', 'another.example.sk')).toBe(403);
+    expect(await statusWithHost('GET', '/api/lamps', 'admin.example.sk')).toBe(403);
+    expect(await statusWithHost('GET', '/api/my-report', 'admin.example.sk')).toBe(403);
   });
 });

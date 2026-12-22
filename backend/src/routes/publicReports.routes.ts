@@ -1,10 +1,8 @@
 import { Router, type Request } from 'express';
-import { area } from '../domain/area.js';
 import { readReportInput, isTrackingToken } from '../domain/reportInput.js';
-import { isPeriod, RETENTION_LIMIT_DAYS } from '../domain/reportRules.js';
+import { isPeriod } from '../domain/reportRules.js';
 import { createReportRateLimit, createTrackingRateLimit } from '../middleware/reportRateLimit.js';
 import type { ReportUpload } from '../middleware/reportUpload.js';
-import { getRetentionDays } from '../services/appSettings.service.js';
 import { getPublicPhoto, listPublicDisorders, listPublicLamps } from '../services/reports/publicReports.js';
 import { getResidentPhoto, getResidentReport, withdrawConsent } from '../services/reports/residentReport.js';
 import { submitReport } from '../services/reports/submitReport.js';
@@ -36,13 +34,6 @@ function trackingToken(request: Request): string {
 export function createPublicRouter(upload: ReportUpload): Router {
   const router = Router();
 
-  router.get(
-    '/site',
-    asyncHandler(async (_request, response) => {
-      const retention = { days: await getRetentionDays(), limitDays: RETENTION_LIMIT_DAYS };
-      response.setHeader('Cache-Control', ASK_AGAIN).json({ success: true, data: { area, retention } });
-    }),
-  );
   router.get(
     '/lamps',
     asyncHandler(async (_request, response) => {

@@ -25,7 +25,7 @@ export function SiteHeader({ titleAs: Title = 'p' }: { titleAs?: 'h1' | 'p' }) {
             type="button"
             lang={code}
             title={name}
-            aria-label={name}
+            aria-label={`${code.toUpperCase()} – ${name}`}
             aria-pressed={locale === code}
             onClick={() => setLocale(code)}
           >

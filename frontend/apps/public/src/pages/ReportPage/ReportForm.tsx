@@ -116,7 +116,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
     <form ref={form} className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
       <p className={styles.danger}>{text.danger}</p>
       <section className={ui.card} aria-label={messages.mine.place}>
-        <div className={ui.preview} aria-hidden="true">
+        <div className={ui.preview}>
           <PlacePreview area={area} theme={theme} point={{ id: 0, latitude, longitude, look: 'lamp', label }} />
         </div>
         <div className={styles.place}>

@@ -17,7 +17,6 @@ interface TestFixtures {
 
 const FRONTEND_ORIGIN = 'http://127.0.0.1:5173';
 const ADMIN_FRONTEND_ORIGIN = 'http://127.0.0.1:5174';
-const EMAIL_E2E_BACKEND_ORIGIN = 'http://127.0.0.1:5001';
 const ADMIN_WRITE_PATHS = new Set([
   '/api/admin/auth/login',
   '/api/admin/auth/logout',
@@ -29,44 +28,24 @@ const ADMIN_WRITE_PATHS = new Set([
 
 function isPermittedLocalRequest(url: URL, method: string): boolean {
   if (isSyntheticMapTileRequest(url, method)) return true;
+  if (method === 'GET' || method === 'HEAD') return [FRONTEND_ORIGIN, ADMIN_FRONTEND_ORIGIN].includes(url.origin);
   if (url.origin === ADMIN_FRONTEND_ORIGIN) {
-    if (method === 'GET' || method === 'HEAD') return true;
     return (
       (ADMIN_WRITE_PATHS.has(url.pathname) && method === 'POST') ||
-      (/^\/api\/admin\/accounts\/\d+(\/password)?$/.test(url.pathname) && ['PUT', 'DELETE'].includes(method))
+      (/^\/api\/admin\/accounts\/\d+(\/password)?$/.test(url.pathname) && ['PUT', 'DELETE'].includes(method)) ||
+      (/^\/api\/admin\/(reports|settings)\//.test(url.pathname) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
     );
   }
-  if (url.origin !== FRONTEND_ORIGIN && url.origin !== EMAIL_E2E_BACKEND_ORIGIN) return false;
-  if (method === 'GET' || method === 'HEAD') return true;
   return (
-    method === 'POST' &&
-    (url.pathname === '/api/reports' || url.pathname.startsWith('/api/reports/email-verification/'))
+    url.origin === FRONTEND_ORIGIN &&
+    ((method === 'POST' && url.pathname === '/api/reports') ||
+      (method === 'DELETE' && url.pathname === '/api/my-report/personal-data'))
   );
 }
 
 function isSyntheticMapTileRequest(url: URL, method: string): boolean {
   if (method !== 'GET') return false;
   return url.hostname === 'synthetic.invalid' && /^\/tiles\/(?:light|dark)\/\d+\/\d+\/\d+\.png$/.test(url.pathname);
-}
-
-export function markRequestIntercepted(
-  ledger: RequestLedgerEntry[],
-  request: import('@playwright/test').Request,
-): void {
-  const url = new URL(request.url());
-  const method = request.method().toUpperCase();
-  for (let index = ledger.length - 1; index >= 0; index -= 1) {
-    const entry = ledger[index];
-    if (
-      entry.origin === url.origin &&
-      entry.pathname === url.pathname &&
-      entry.method === method &&
-      entry.disposition === 'pending'
-    ) {
-      entry.disposition = 'intercepted';
-      return;
-    }
-  }
 }
 
 export const test = base.extend<TestFixtures>({

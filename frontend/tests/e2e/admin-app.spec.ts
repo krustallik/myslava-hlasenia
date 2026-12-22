@@ -41,7 +41,7 @@ test('real admin auth protects inventory and executes import history and export 
   await page.getByLabel('Súbor').setInputFiles({
     name: 'synthetic.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('inventory_number,latitude,longitude\nE2E-IMPORTED-1,48.72,21.27\n'),
+    buffer: Buffer.from('inventory_number,latitude,longitude\nE2E-IMPORTED-1,48.71,21.2\n'),
   });
   await page.getByRole('button', { name: 'Náhľad importu' }).click();
   await expect(page.getByRole('heading', { name: 'Náhľad: synthetic.csv' })).toBeVisible();

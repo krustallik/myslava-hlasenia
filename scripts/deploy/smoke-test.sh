@@ -19,7 +19,7 @@ trap cleanup EXIT
 
 secret() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
 sed -e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$name/" -e "s/^PROXY_NETWORK=.*/PROXY_NETWORK=$name-proxy/" \
-  -e 's/172\.30\.1\./172.30.198./' -e "s|^BACKUP_DIR=.*|BACKUP_DIR=$work/backups|" .env.production.example | while IFS= read -r line; do
+  -e 's/172\.30\.1\./172.30.197./' -e "s|^BACKUP_DIR=.*|BACKUP_DIR=$work/backups|" .env.production.example | while IFS= read -r line; do
   case "$line" in
     DB_*PASSWORD=|JWT_SECRET=) echo "$line$(secret)" ;;
     *) echo "$line" ;;
