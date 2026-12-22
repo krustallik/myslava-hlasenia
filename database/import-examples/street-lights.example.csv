@@ -1,0 +1,5 @@
+# Riadky, ktoré sa začínajú znakom #, sa preskočia.
+inventory_number,latitude,longitude
+VO-001,48.7164,21.2611
+VO-002,48.7170,21.2620
+VO-003,48.7176,21.2629

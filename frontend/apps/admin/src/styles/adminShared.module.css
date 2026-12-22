@@ -1,0 +1,234 @@
+/* What several pages of the administration share. Styles of one component stand beside it. */
+
+/* ---- Page ---- */
+.page {
+  width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+}
+.widePage {
+  max-width: none;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+.header > div:first-child {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.header p {
+  margin: var(--space-xs) 0 0;
+}
+
+.heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sectionTitle {
+  margin: var(--space-lg) 0 var(--space-md);
+  font-size: 1.25rem;
+}
+
+.card {
+  padding: var(--space-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-md);
+}
+.cardHeader > div:first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.cardHeader p {
+  margin: 0;
+}
+
+.detailGrid {
+  display: grid;
+  gap: var(--space-sm);
+}
+.detailGrid dt {
+  font-weight: 600;
+}
+.detailGrid dd {
+  margin: 0 0 var(--space-sm);
+  overflow-wrap: anywhere;
+}
+
+.emptyState {
+  padding: var(--space-lg);
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+/* ---- Texts ---- */
+.error {
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+.success {
+  color: var(--color-success);
+  font-size: 0.875rem;
+}
+.muted {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* ---- Buttons ---- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.button {
+  display: inline-block;
+  min-height: 2.65rem;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--radius);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.button:hover {
+  filter: brightness(0.95);
+}
+.button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.button:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.buttonSecondary {
+  composes: button;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.buttonSecondary:hover {
+  background: var(--color-hover-bg);
+}
+
+.buttonDanger {
+  composes: button;
+  color: var(--color-danger);
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.buttonDanger:hover {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.linkButton {
+  min-height: 1.5rem;
+  padding: 0;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---- Forms ---- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 40rem;
+}
+.form > button {
+  align-self: flex-start;
+  min-width: 10rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.field input {
+  padding: var(--space-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+}
+.field input:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.selectField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 12rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.selectField select {
+  width: 100%;
+  min-height: 2.65rem;
+  padding: var(--space-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.selectField select:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: start;
+  gap: var(--space-sm);
+}
+.checkboxRow input {
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 40rem) {
+  .header .button {
+    flex: 1 1 auto;
+  }
+  .selectField {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}

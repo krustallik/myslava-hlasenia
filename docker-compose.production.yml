@@ -1,0 +1,178 @@
+# The whole application on one server. Every value that differs between servers or cities comes from one env file
+# (see .env.production.example); scripts/deploy/release.sh builds and starts it.
+# TLS is terminated by the reverse proxy already running on the server: point both hosts at web:8080.
+name: ${COMPOSE_PROJECT_NAME:-lighting}
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
+x-restricted: &restricted
+  logging: *logs
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+services:
+  db:
+    logging: *logs
+    build: ./database/production
+    image: ${COMPOSE_PROJECT_NAME:-lighting}-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      # Read once, when the empty database is created.
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+      DB_RUNTIME_PASSWORD: ${DB_RUNTIME_PASSWORD:?}
+      DB_BOOTSTRAP_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/production/init-roles.sh:/docker-entrypoint-initdb.d/20-roles.sh:ro
+      - ./database/production:/production-sql:ro
+    networks: [internal]
+    healthcheck:
+      # Over TCP: the server that only runs the first-start scripts listens on its socket alone.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  backend:
+    <<: *restricted
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.production
+    image: ${COMPOSE_PROJECT_NAME:-lighting}-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      PUBLIC_ORIGIN: https://${PUBLIC_HOST:?}
+      ADMIN_ORIGIN: https://${ADMIN_HOST:?}
+      TRUST_PROXY_CIDRS: ${WEB_IP:-172.30.0.250}/32
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:?}
+      DB_USER: lighting_runtime
+      DB_PASSWORD: ${DB_RUNTIME_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      # Sending reports to the city is a switch in the admin, off by default. It can only be turned on
+      # when AUSEMIO_LIVE_CONFIRM is set.
+      AUSEMIO_SUBMIT_URL: ${AUSEMIO_SUBMIT_URL:-}
+      AUSEMIO_LIVE_CONFIRM: ${AUSEMIO_LIVE_CONFIRM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal, egress]
+    mem_limit: 768m
+
+  web:
+    <<: *restricted
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.production
+      args:
+        VITE_MAP_TILE_URL: ${MAP_TILE_URL:-}
+        VITE_MAP_TILE_URL_DARK: ${MAP_TILE_URL_DARK:-}
+        VITE_MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-}
+        VITE_MAP_MAX_ZOOM: ${MAP_MAX_ZOOM:-}
+    image: ${COMPOSE_PROJECT_NAME:-lighting}-web
+    restart: unless-stopped
+    user: '101:101'
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?}
+      ADMIN_HOST: ${ADMIN_HOST:?}
+      ACCESS_KEY: ${ACCESS_KEY:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      internal:
+        ipv4_address: ${WEB_IP:-172.30.0.250}
+      proxy:
+        aliases: ['${COMPOSE_PROJECT_NAME:-lighting}-web']
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # A copy of the database every day; the release script makes one more before each update.
+  backup:
+    <<: *restricted
+    image: ${COMPOSE_PROJECT_NAME:-lighting}-db
+    restart: unless-stopped
+    init: true
+    entrypoint: ['/production-sql/backup.sh']
+    command: ['watch']
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_ADMIN_PASSWORD:?}
+      PGDATABASE: ${DB_NAME:?}
+      BACKUP_DAYS: ${BACKUP_DAYS:-30}
+      APP_VERSION: ${APP_VERSION:-unknown}
+    volumes:
+      - ./database/production:/production-sql:ro
+      - ${BACKUP_DIR:-../backups}:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', "find /backups -name 'daily-*.dump' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 10s
+      start_period: 5m
+
+  # Run by the release script, not kept running.
+  migrations:
+    <<: *restricted
+    profiles: [tools]
+    image: ${COMPOSE_PROJECT_NAME:-lighting}-backend
+    command: ['node', 'dist/scripts/migrateDatabase.js']
+    environment:
+      NODE_ENV: production
+      MIGRATION_DB_HOST: db
+      MIGRATION_DB_PORT: 5432
+      MIGRATION_DB_NAME: ${DB_NAME:?}
+      MIGRATION_DB_USER: lighting_migrator
+      MIGRATION_DB_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+    networks: [internal]
+
+  # Creates the first administrator or gives them a new password; asks for it in the terminal.
+  first-admin:
+    <<: *restricted
+    profiles: [tools]
+    image: ${COMPOSE_PROJECT_NAME:-lighting}-backend
+    command: ['node', 'dist/scripts/firstAdmin.js']
+    environment:
+      NODE_ENV: production
+      BOOTSTRAP_DB_HOST: db
+      BOOTSTRAP_DB_PORT: 5432
+      BOOTSTRAP_DB_NAME: ${DB_NAME:?}
+      BOOTSTRAP_DB_USER: lighting_bootstrap
+      BOOTSTRAP_DB_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?}
+    networks: [internal]
+
+networks:
+  internal:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:-172.30.0.0/24}
+  # The backend's way out (e-mail codes, AUSEMIO); nothing comes in through it.
+  egress: {}
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?The Docker network of the reverse proxy}
+
+volumes:
+  pgdata:

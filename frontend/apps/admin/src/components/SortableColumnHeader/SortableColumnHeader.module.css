@@ -1,0 +1,33 @@
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.label:hover {
+  color: var(--color-primary);
+}
+.label:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.label:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.arrow {
+  color: var(--color-muted);
+}
+.arrowActive {
+  color: var(--color-primary);
+  font-weight: 700;
+}

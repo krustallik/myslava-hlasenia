@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "composite": false },
+  "include": [
+    "apps/public/src",
+    "apps/admin/src",
+    "shared",
+    "tests",
+    "scripts",
+    "viteAppConfig.ts",
+    "apps/public/vite.config.ts",
+    "apps/admin/vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ],
+  "exclude": ["node_modules", "dist", "coverage"]
+}
