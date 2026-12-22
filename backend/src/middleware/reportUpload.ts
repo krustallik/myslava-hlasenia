@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import multer from 'multer';
-import { AUSEMIO_FIELDS } from '../config/ausemioForm.js';
+import { AppError } from '../utils/AppError.js';
 
 export interface ReportUploadLimits {
   maxFileBytes: number;
@@ -15,36 +15,25 @@ export const REPORT_UPLOAD_LIMITS: ReportUploadLimits = {
   maxTotalBytes: 16 * 1024 * 1024,
 };
 
-const MAX_FIELD_BYTES = 64 * 1024;
+const PHOTOS_FIELD = 'photos';
+const MAX_FIELD_BYTES = 16 * 1024;
 
-export class ReportUploadError extends Error {
-  constructor(readonly tooLarge: boolean) {
-    super(tooLarge ? 'The attachments or the text are too large.' : 'The request is not a valid form.');
-  }
-}
-
+const tooLarge = () => new AppError(413, 'The photographs are too large.', { code: 'REPORT_TOO_LARGE' });
 const TOO_LARGE_CODES = new Set<string>(['LIMIT_FILE_SIZE', 'LIMIT_FILE_COUNT', 'LIMIT_FIELD_VALUE']);
 
-function isTooLarge(error: unknown): boolean {
-  if (error instanceof ReportUploadError) return error.tooLarge;
-  return (
+function explain(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  const isTooLarge =
     error instanceof multer.MulterError &&
-    (TOO_LARGE_CODES.has(error.code) ||
-      (error.code === 'LIMIT_UNEXPECTED_FILE' && error.field === AUSEMIO_FIELDS.files))
-  );
+    (TOO_LARGE_CODES.has(error.code) || (error.code === 'LIMIT_UNEXPECTED_FILE' && error.field === PHOTOS_FIELD));
+  return isTooLarge ? tooLarge() : new AppError(400, 'The request is not a valid form.', { code: 'REPORT_INVALID' });
 }
 
-/**
- * Attachments stay in memory only, for as long as the request takes, and only when they are going to be forwarded.
- * Multer limits each file; the sum over all files is counted here, while they are still arriving.
- */
-class MemoryStorage implements multer.StorageEngine {
+/** Multer limits each file; the sum over all files is counted here, while they are still arriving. */
+class LimitedMemory implements multer.StorageEngine {
   private readonly received = new WeakMap<Request, number>();
 
-  constructor(
-    private readonly limits: ReportUploadLimits,
-    private readonly keepBytes: boolean,
-  ) {}
+  constructor(private readonly limits: ReportUploadLimits) {}
 
   _handleFile(
     request: Request,
@@ -70,8 +59,8 @@ class MemoryStorage implements multer.StorageEngine {
       size += chunk.length;
       const total = (this.received.get(request) ?? 0) + chunk.length;
       this.received.set(request, total);
-      if (size > this.limits.maxFileBytes || total > this.limits.maxTotalBytes) settle(new ReportUploadError(true));
-      else if (this.keepBytes) chunks.push(chunk);
+      if (size > this.limits.maxFileBytes || total > this.limits.maxTotalBytes) settle(tooLarge());
+      else chunks.push(chunk);
     });
     file.stream.once('error', settle);
     file.stream.once('end', () => settle());
@@ -82,32 +71,20 @@ class MemoryStorage implements multer.StorageEngine {
   }
 }
 
-export type ReportUpload = (request: Request, response: Response) => Promise<File[]>;
+export type ReportUpload = (request: Request, response: Response) => Promise<Buffer[]>;
 
-/** Reads the form: text goes to `request.body`, the attachments are returned. */
-export function createReportUpload(
-  keepBytes: boolean,
-  limits: ReportUploadLimits = REPORT_UPLOAD_LIMITS,
-): ReportUpload {
+/** Reads the form: text goes to `request.body`, the photographs are returned. Nothing touches the disk. */
+export function createReportUpload(limits: ReportUploadLimits = REPORT_UPLOAD_LIMITS): ReportUpload {
   const parse = multer({
-    storage: new MemoryStorage(limits, keepBytes),
-    limits: { files: limits.maxFiles, fields: 24, fieldSize: MAX_FIELD_BYTES, fieldNameSize: 128 },
-  }).array(AUSEMIO_FIELDS.files, limits.maxFiles);
+    storage: new LimitedMemory(limits),
+    limits: { files: limits.maxFiles, fields: 20, fieldSize: MAX_FIELD_BYTES, fieldNameSize: 100 },
+  }).array(PHOTOS_FIELD, limits.maxFiles);
 
   return (request, response) =>
     new Promise((resolve, reject) => {
       parse(request, response, (error?: unknown) => {
-        if (error) {
-          reject(new ReportUploadError(isTooLarge(error)));
-          return;
-        }
-        const files = (request.files as Express.Multer.File[] | undefined) ?? [];
-        resolve(
-          files.map(
-            ({ buffer, originalname, mimetype }) =>
-              new File([new Uint8Array(buffer)], originalname, { type: mimetype || 'application/octet-stream' }),
-          ),
-        );
+        if (error) reject(explain(error));
+        else resolve(((request.files as Express.Multer.File[] | undefined) ?? []).map(({ buffer }) => buffer));
       });
     });
 }

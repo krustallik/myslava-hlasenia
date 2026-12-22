@@ -17,7 +17,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}): Reco
     TRUST_PROXY_CIDRS: '172.30.0.2/32',
     DB_HOST: 'db',
     DB_PORT: '5432',
-    DB_NAME: 'lighting_faults',
+    DB_NAME: 'myslava',
     DB_USER: 'lighting_runtime',
     DB_PASSWORD: 'synthetic-runtime-password-for-tests',
     JWT_SECRET: strongJwt,
@@ -93,62 +93,6 @@ describe('production runtime configuration boundary', () => {
     ['default JWT secret', { JWT_SECRET: 'dev-only-change-in-production' }, 'JWT_SECRET must'],
   ])('rejects %s and says which setting is wrong', (_case, overrides, reason) => {
     expect(() => createRuntimeConfig(productionEnv(overrides))).toThrow(reason);
-  });
-
-  describe('mail server for the e-mail codes', () => {
-    const mail = { NODE_ENV: 'test', SMTP_HOST: 'smtp.example.test', MAIL_FROM: 'lighting@example.test' };
-
-    it('is optional and known even while the codes are off, so an admin can switch them on', () => {
-      expect(createRuntimeConfig({ NODE_ENV: 'test' }).emailVerification).toEqual({ enabled: false, smtp: undefined });
-      expect(createRuntimeConfig(mail).emailVerification).toEqual({
-        enabled: false,
-        smtp: { host: 'smtp.example.test', port: 587, user: '', password: '', from: 'lighting@example.test' },
-      });
-      expect(
-        createRuntimeConfig({ ...mail, SMTP_PORT: '465', SMTP_USER: 'lighting', SMTP_PASSWORD: 'synthetic' })
-          .emailVerification.smtp,
-      ).toMatchObject({ port: 465, user: 'lighting', password: 'synthetic' });
-    });
-
-    it.each([
-      ['no sender', { MAIL_FROM: '' }, /MAIL_FROM/],
-      ['a sender that is not one address', { MAIL_FROM: 'a@example.test, b@example.test' }, /MAIL_FROM/],
-      ['a user without a password', { SMTP_USER: 'lighting' }, /SMTP_PASSWORD/],
-      ['a wrong port', { SMTP_PORT: 'smtp' }, /SMTP_PORT/],
-    ])('refuses to start with %s', (_case, overrides, reason) => {
-      expect(() => createRuntimeConfig({ ...mail, ...overrides })).toThrow(reason);
-    });
-
-    it('is required, with a strong signing secret, when the codes are on from the start', () => {
-      const on = { ...mail, EMAIL_VERIFICATION_ENABLED: 'true', JWT_SECRET: strongJwt };
-      expect(createRuntimeConfig(on).emailVerification.enabled).toBe(true);
-      expect(() => createRuntimeConfig({ ...on, SMTP_HOST: '' })).toThrow(/SMTP_HOST/);
-      expect(() => createRuntimeConfig({ ...on, JWT_SECRET: 'dev-only-change-in-production' })).toThrow(/JWT_SECRET/);
-      expect(() => createRuntimeConfig({ ...on, EMAIL_VERIFICATION_ENABLED: 'yes' })).toThrow(
-        /EMAIL_VERIFICATION_ENABLED/,
-      );
-    });
-  });
-
-  describe('sending to AUSEMIO', () => {
-    it('goes to the city form unless another https address is set', () => {
-      expect(createRuntimeConfig(productionEnv()).ausemio.submitUrl).toBe('https://kosice.ausem.io/public_issues');
-      expect(
-        createRuntimeConfig(productionEnv({ AUSEMIO_SUBMIT_URL: 'https://receiver.example.test/x' })).ausemio.submitUrl,
-      ).toBe('https://receiver.example.test/x');
-      expect(() =>
-        createRuntimeConfig(productionEnv({ AUSEMIO_SUBMIT_URL: 'http://kosice.ausem.io/public_issues' })),
-      ).toThrow(/AUSEMIO_SUBMIT_URL/);
-    });
-
-    it.each([
-      ['SEND_REAL_REPORTS', true],
-      ['true', false],
-      ['', false],
-      [undefined, false],
-    ])('is permitted by AUSEMIO_LIVE_CONFIRM=%s: %s', (value, allowed) => {
-      expect(createRuntimeConfig(productionEnv({ AUSEMIO_LIVE_CONFIRM: value })).ausemio.allowed).toBe(allowed);
-    });
   });
 
   it('allows development configuration without applying production-only gates', () => {

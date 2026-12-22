@@ -77,8 +77,8 @@ describe.skipIf(!databaseTestsEnabled)('import results match what happened', () 
       [`${prefix}admin`],
     );
     adminId = rows[0].id;
-    await insertLamp('same', 48.72, 21.25);
-    await insertLamp('moved', 48.73, 21.26);
+    await insertLamp('same', 48.7136, 21.19625);
+    await insertLamp('moved', 48.71365, 21.1963);
     await startImportQueueWorker();
   });
 
@@ -91,10 +91,10 @@ describe.skipIf(!databaseTestsEnabled)('import results match what happened', () 
   });
 
   const file = () => [
-    line('same', 48.72, 21.25),
-    line('moved', 48.7302, 21.26),
-    line('new', 48.74, 21.27),
-    'ID;48,7;21,2',
+    line('same', 48.7136, 21.19625),
+    line('moved', 48.71385, 21.1963),
+    line('new', 48.71371, 21.19635),
+    'ID;48,7135;21,196',
   ];
 
   it('with updating off, leaves equal lamps "unchanged" and only differing ones "skipped"', async () => {
@@ -125,19 +125,19 @@ describe.skipIf(!databaseTestsEnabled)('import results match what happened', () 
   });
 
   it('treats a difference below a centimetre as the same position, in preview and result', async () => {
-    const preview = await previewCsv(line('same', 48.720000001, 21.250000001));
+    const preview = await previewCsv(line('same', 48.713600000005, 21.196250000005));
     expect(preview.summary).toMatchObject({ unchanged: 1, toUpdate: 0 });
     expect((await run(preview.previewId, true)).rows[0].outcome).toBe('unchanged');
   });
 
   it('explains duplicates and lets a valid row through when its twin is broken', async () => {
     const preview = await previewCsv(
-      line('twice', 48.71, 21.21),
-      line('twice', 48.71, 21.21),
-      line('clash', 48.71, 21.22),
-      line('clash', 48.71, 21.23),
-      line('half', 48.71, 21.24),
-      `${prefix}half;abc;21,24`,
+      line('twice', 48.71355, 21.19605),
+      line('twice', 48.71355, 21.19605),
+      line('clash', 48.71355, 21.1961),
+      line('clash', 48.71355, 21.19615),
+      line('half', 48.71355, 21.1962),
+      `${prefix}half;abc;21,1962`,
     );
     expect(preview.results.map((row) => [row.action, row.message ?? ''])).toEqual([
       ['create', ''],
@@ -151,7 +151,7 @@ describe.skipIf(!databaseTestsEnabled)('import results match what happened', () 
 
   it('imports a file of 1,100 lamps completely, and pages and sorts its preview', async () => {
     const names = Array.from({ length: 1100 }, (_, index) => `big-${String(index + 1).padStart(4, '0')}`);
-    const { previewId, ...first } = await previewCsv(...names.map((name) => line(name, 48.7, 21.3)));
+    const { previewId, ...first } = await previewCsv(...names.map((name) => line(name, 48.7135, 21.1965)));
     expect(first).toMatchObject({
       totalRows: 1100,
       summary: { toCreate: 1100, toUpdate: 0, unchanged: 0, skipped: 0, errors: 0 },
@@ -181,30 +181,32 @@ describe.skipIf(!databaseTestsEnabled)('import results match what happened', () 
   it('says how far a lamp would move, in metres or kilometres', async () => {
     const moved = async (latitude: number, longitude: number) =>
       (await previewCsv(line('same', latitude, longitude))).results[0].message?.match(/o (.*);/)?.[1];
-    expect(await moved(48.720005, 21.25)).toBe('menej ako 1 m');
-    expect(await moved(48.72, 21.251)).toBe('73 m');
-    expect(await moved(48.74, 21.25)).toBe('2,2 km');
+    expect(await moved(48.713605, 21.19625)).toBe('menej ako 1 m');
+    expect(await moved(48.7136, 21.19725)).toBe('73 m');
+    expect(await moved(48.7236, 21.19625)).toBe('1,1 km');
   });
 
   it('shortens a long list of clashing rows', async () => {
-    const preview = await previewCsv(...[1, 2, 3, 4, 5, 6].map((step) => line('many', 48.71, 21.2 + step / 100)));
+    const preview = await previewCsv(
+      ...[1, 2, 3, 4, 5, 6].map((step) => line('many', 48.71355, 21.196 + step / 10_000)),
+    );
     expect(preview.results[5].message).toContain('(riadky 1, 2, 3, 4, 5, …)');
   });
 
-  it('shows the outside-Košice warning next to the row that will be imported', async () => {
-    const preview = await previewCsv(line('far', 48.1486, 17.1077));
+  it('leaves out a lamp of another part of the city and says why', async () => {
+    const preview = await previewCsv(line('far', 48.7208, 21.2577));
     expect(preview.results[0]).toMatchObject({
-      action: 'create',
-      message: 'Poloha je mimo územia Košíc – k takejto lampe sa nedá odoslať hlásenie',
+      action: 'skip',
+      message: 'Poloha je mimo územia Košice-Myslava',
     });
   });
 
   it('refuses an expired preview and confirms a repeated request only once', async () => {
-    const preview = await previewCsv(line('once', 48.75, 21.24));
+    const preview = await previewCsv(line('once', 48.71375, 21.1962));
     const first = await confirmImport(adminId, preview.previewId, false);
     expect((await confirmImport(adminId, preview.previewId, true)).batchId).toBe(first.batchId);
 
-    const stale = await previewCsv(line('stale', 48.75, 21.24));
+    const stale = await previewCsv(line('stale', 48.71375, 21.1962));
     await pool.query(
       "UPDATE import_batches SET preview_expires_at = NOW() - INTERVAL '1 second' WHERE confirmation_key = $1",
       [stale.previewId],
@@ -213,7 +215,7 @@ describe.skipIf(!databaseTestsEnabled)('import results match what happened', () 
   });
 
   it.each(['csv', 'json', 'geojson'] as const)('imports its own %s export back as all unchanged', async (format) => {
-    await insertLamp(`round ${format} "quoted", text`, 48.7312345678901, 21.2398765432109);
+    await insertLamp(`round ${format} "quoted", text`, 48.71365617283945, 21.196199382716056);
     const text = await exportText(format);
     const rows = parseImportSource(Buffer.from(text), 'application/octet-stream', `export.${format}`);
     const preview = await buildImportPreview(adminId, `${prefix}export.${format}`, rows, 'truth admin', 1, 100);

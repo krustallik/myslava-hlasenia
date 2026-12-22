@@ -12,7 +12,6 @@ ALTER ROLE lighting_bootstrap PASSWORD :'bootstrap';
 GRANT CONNECT ON DATABASE :"db" TO lighting_migrator, lighting_runtime, lighting_bootstrap;
 GRANT USAGE, CREATE ON SCHEMA public TO lighting_migrator;
 GRANT USAGE ON SCHEMA public TO lighting_runtime, lighting_bootstrap;
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 SQL

@@ -1,3 +1,5 @@
+import { isInArea } from './area.js';
+
 /** What makes a lamp's number and position acceptable, the same for an import and for the admin form. */
 
 const MAX_INVENTORY_NUMBER_LENGTH = 200;
@@ -35,7 +37,10 @@ export function positionProblem(latitude: number, longitude: number): LampProble
     return problem('Zemepisná šírka a dĺžka sú zrejme prehodené');
   }
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-    return problem('Súradnice sú mimo platného rozsahu (očakávajú sa stupne WGS84, napr. 48,72 a 21,26)');
+    return problem('Súradnice sú mimo platného rozsahu (očakávajú sa stupne WGS84, napr. 48,71 a 21,20)');
+  }
+  if (!isInArea({ latitude, longitude })) {
+    return { code: 'outside_area', message: 'Poloha je mimo územia Košice-Myslava' };
   }
   return null;
 }

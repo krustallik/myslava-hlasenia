@@ -1,27 +1,24 @@
-import { config } from './config/index.js';
-import { pool } from './db/pool.js';
-import { assertMigrationsCurrent } from './db/migrate.js';
 import { createApp } from './app.js';
+import { config } from './config/index.js';
+import { assertMigrationsCurrent } from './db/migrate.js';
+import { pool } from './db/pool.js';
+import { getRetentionDays } from './services/appSettings.service.js';
+import { applyRetention } from './services/reports/personalData.js';
 import { startImportQueueWorker, stopImportQueueWorker } from './services/streetLightsImport/importQueueWorker.js';
-import { PostgresEmailVerificationStore } from './services/emailVerification/emailVerificationStore.js';
-import { PostgresFaultHistoryStore } from './services/faultHistory/faultHistoryStore.js';
 
 const HOUSEKEEPING_INTERVAL_MS = 15 * 60 * 1000;
 
-/** Work on the database that no request waits for. The codes are deleted even when verification is switched off. */
-const emailVerification = new PostgresEmailVerificationStore(pool);
-const faultHistory = new PostgresFaultHistoryStore(pool);
-const housekeeping: Array<[name: string, run: () => Promise<unknown>]> = [
-  ['Email verification cleanup', () => emailVerification.cleanupExpired()],
-  ['Submission attempt cleanup', () => faultHistory.cleanupExpiredSubmissionAttempts()],
-  ['Recording interrupted deliveries', () => faultHistory.recordInterruptedDeliveries()],
-];
+/** Deletes personal data whose time has come; no request waits for it. */
+async function deleteOldPersonalData(): Promise<void> {
+  const deleted = await applyRetention(await getRetentionDays());
+  if (deleted > 0) console.log(`Personal data deleted after the retention time: ${deleted} reports`);
+}
 
 async function start(): Promise<void> {
   try {
     await pool.query('SELECT 1');
     await assertMigrationsCurrent(pool);
-    for (const [, run] of housekeeping) await run();
+    await deleteOldPersonalData();
     await startImportQueueWorker();
     console.log('Database connection and migration ledger verified');
   } catch {
@@ -30,7 +27,7 @@ async function start(): Promise<void> {
   }
 
   const timer = setInterval(() => {
-    for (const [name, run] of housekeeping) run().catch(() => console.error(`${name} failed`));
+    deleteOldPersonalData().catch(() => console.error('Deleting old personal data failed'));
   }, HOUSEKEEPING_INTERVAL_MS);
   const server = createApp(process.env).listen(config.port, () => {
     console.log(`Backend listening on port ${config.port}`);

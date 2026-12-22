@@ -5,7 +5,7 @@ const base = {
   NODE_ENV: 'test',
   E2E_ALLOW_DB_RESET: 'true',
   DB_HOST: '127.0.0.1',
-  DB_NAME: 'lighting_e2e_test',
+  DB_NAME: 'myslava_e2e_test',
   DB_USER: 'ci_test',
   DB_PASSWORD: 'synthetic-only',
 } satisfies NodeJS.ProcessEnv;

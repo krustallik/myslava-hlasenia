@@ -60,11 +60,9 @@ BEGIN
 
   FOREACH relation_name IN ARRAY ARRAY[
     'schema_migrations', 'light_points', 'admins', 'admin_refresh_sessions',
-    'integration_logs', 'import_batches', 'admin_activity_logs',
-    'import_batch_rows', 'inventory_audit_events', 'fault_report_history',
-    'report_submission_attempts', 'report_deliveries',
-    'email_verification_challenges', 'email_verification_rate_limits',
-    'app_settings'
+    'import_batches', 'admin_activity_logs', 'import_batch_rows',
+    'inventory_audit_events', 'app_settings',
+    'reports', 'report_photos', 'report_events'
   ] LOOP
     IF to_regclass(format('public.%I', relation_name)) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I OWNER TO lighting_migrator', relation_name);
@@ -75,10 +73,9 @@ BEGIN
   END LOOP;
 
   FOREACH sequence_name IN ARRAY ARRAY[
-    'light_points_id_seq', 'admins_id_seq', 'integration_logs_id_seq',
-    'import_batches_id_seq', 'admin_activity_logs_id_seq',
-    'import_batch_rows_id_seq', 'inventory_audit_events_id_seq',
-    'fault_report_history_id_seq'
+    'light_points_id_seq', 'admins_id_seq', 'import_batches_id_seq',
+    'admin_activity_logs_id_seq', 'import_batch_rows_id_seq',
+    'inventory_audit_events_id_seq', 'reports_id_seq', 'report_events_id_seq'
   ] LOOP
     IF to_regclass(format('public.%I', sequence_name)) IS NOT NULL THEN
       EXECUTE format('ALTER SEQUENCE public.%I OWNER TO lighting_migrator', sequence_name);
@@ -117,10 +114,6 @@ BEGIN
   IF to_regclass('public.app_settings') IS NOT NULL THEN
     GRANT SELECT, INSERT, UPDATE ON TABLE public.app_settings TO lighting_runtime;
   END IF;
-  IF to_regclass('public.integration_logs') IS NOT NULL THEN
-    GRANT SELECT, INSERT ON TABLE public.integration_logs TO lighting_runtime;
-    GRANT USAGE, SELECT ON SEQUENCE public.integration_logs_id_seq TO lighting_runtime;
-  END IF;
   IF to_regclass('public.import_batches') IS NOT NULL THEN
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.import_batches TO lighting_runtime;
     GRANT USAGE, SELECT ON SEQUENCE public.import_batches_id_seq TO lighting_runtime;
@@ -139,21 +132,18 @@ BEGIN
     GRANT SELECT, INSERT ON TABLE public.inventory_audit_events TO lighting_runtime;
     GRANT USAGE, SELECT ON SEQUENCE public.inventory_audit_events_id_seq TO lighting_runtime;
   END IF;
-  IF to_regclass('public.fault_report_history') IS NOT NULL THEN
-    GRANT SELECT, INSERT ON TABLE public.fault_report_history TO lighting_runtime;
-    GRANT USAGE, SELECT ON SEQUENCE public.fault_report_history_id_seq TO lighting_runtime;
+  IF to_regclass('public.reports') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.reports TO lighting_runtime;
+    GRANT USAGE, SELECT ON SEQUENCE public.reports_id_seq TO lighting_runtime;
   END IF;
-  IF to_regclass('public.report_submission_attempts') IS NOT NULL THEN
-    GRANT SELECT, INSERT, DELETE ON TABLE public.report_submission_attempts TO lighting_runtime;
+  IF to_regclass('public.report_photos') IS NOT NULL THEN
+    -- A stored photograph is never exchanged, only published, hidden or deleted.
+    GRANT SELECT, INSERT, DELETE, UPDATE (is_public) ON TABLE public.report_photos TO lighting_runtime;
   END IF;
-  IF to_regclass('public.report_deliveries') IS NOT NULL THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.report_deliveries TO lighting_runtime;
-  END IF;
-  IF to_regclass('public.email_verification_challenges') IS NOT NULL THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.email_verification_challenges TO lighting_runtime;
-  END IF;
-  IF to_regclass('public.email_verification_rate_limits') IS NOT NULL THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.email_verification_rate_limits TO lighting_runtime;
+  IF to_regclass('public.report_events') IS NOT NULL THEN
+    -- The history can be added to, but not rewritten.
+    GRANT SELECT, INSERT ON TABLE public.report_events TO lighting_runtime;
+    GRANT USAGE, SELECT ON SEQUENCE public.report_events_id_seq TO lighting_runtime;
   END IF;
 END
 $$;

@@ -119,7 +119,7 @@ describe('admin street-light HTTP controller contracts', () => {
     const createResponse = response();
     await controller.create(
       {
-        body: { inventoryNumber: 'CAMEL-5', latitude: '48.7', longitude: '21.2' },
+        body: { inventoryNumber: 'CAMEL-5', latitude: '48.7135', longitude: '21.196' },
       } as never,
       createResponse as never,
       middleware(),
@@ -127,21 +127,21 @@ describe('admin street-light HTTP controller contracts', () => {
     expect(dependencies.createLightPoint).toHaveBeenCalledWith(
       {
         inventory_number: 'CAMEL-5',
-        latitude: 48.7,
-        longitude: 21.2,
+        latitude: 48.7135,
+        longitude: 21.196,
       },
       null,
       null,
     );
     expect(createResponse.status).toHaveBeenCalledWith(201);
 
-    dependencies.updateLightPoint.mockResolvedValue({ id: 5, latitude: '48.8' });
+    dependencies.updateLightPoint.mockResolvedValue({ id: 5, latitude: '48.714' });
     const updateResponse = response();
     const actor = { id: 2, username: 'operator' };
     await controller.update(
       {
         params: { id: '5' },
-        body: { inventoryNumber: 'CAMEL-5', latitude: '48.8', address: 'ignored', status: 'inactive' },
+        body: { inventoryNumber: 'CAMEL-5', latitude: '48.714', address: 'ignored', status: 'inactive' },
         admin: actor,
       } as never,
       updateResponse as never,
@@ -149,11 +149,11 @@ describe('admin street-light HTTP controller contracts', () => {
     );
     expect(dependencies.updateLightPoint).toHaveBeenCalledWith(
       '5',
-      { inventory_number: 'CAMEL-5', latitude: 48.8 },
+      { inventory_number: 'CAMEL-5', latitude: 48.714 },
       2,
       'operator',
     );
-    expect(updateResponse.json).toHaveBeenCalledWith({ success: true, data: { id: 5, latitude: '48.8' } });
+    expect(updateResponse.json).toHaveBeenCalledWith({ success: true, data: { id: 5, latitude: '48.714' } });
 
     dependencies.deleteLightPoint.mockResolvedValue(undefined);
     const deleteResponse = response();

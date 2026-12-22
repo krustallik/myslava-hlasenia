@@ -4,12 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { canonicalizeInventoryNumber } from '../../src/domain/inventoryIdentity.js';
-import {
-  getLightPointsInViewport,
-  createLightPoint,
-  deleteLightPoint,
-  updateLightPoint,
-} from '../../src/services/lightPoints.service.js';
+import { createLightPoint, deleteLightPoint, updateLightPoint } from '../../src/services/lightPoints.service.js';
 import {
   buildImportPreview,
   confirmImport,
@@ -35,7 +30,7 @@ async function insertFixture(
   const { rows } = await pool.query<{ id: number }>(
     `INSERT INTO light_points(inventory_number, geom)
      VALUES ($1, ST_SetSRID(ST_MakePoint($2, $3), 4326)) RETURNING id`,
-    [inventoryNumber, values.longitude ?? 21.25, values.latitude ?? 48.75],
+    [inventoryNumber, values.longitude ?? 21.19625, values.latitude ?? 48.71375],
   );
   return rows[0].id;
 }
@@ -106,21 +101,16 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     const created = await createLightPoint(
       {
         inventory_number: identity,
-        longitude: 21.2,
-        latitude: 48.7,
+        longitude: 21.196,
+        latitude: 48.7135,
       },
       adminId,
       'integration admin',
     );
-    expect(Number(created.longitude)).toBeCloseTo(21.2, 6);
-    expect(Number(created.latitude)).toBeCloseTo(48.7, 6);
+    expect(Number(created.longitude)).toBeCloseTo(21.196, 6);
+    expect(Number(created.latitude)).toBeCloseTo(48.7135, 6);
 
-    const inside = await getLightPointsInViewport([21.19, 48.69, 21.21, 48.71]);
-    expect(inside.some((point) => point.inventory_number === identity)).toBe(true);
-    const outside = await getLightPointsInViewport([21.3, 48.8, 21.4, 48.9]);
-    expect(outside.some((point) => point.inventory_number === identity)).toBe(false);
-
-    await updateLightPoint(created.id, { latitude: 48.7 }, adminId, 'integration admin');
+    await updateLightPoint(created.id, { latitude: 48.7135 }, adminId, 'integration admin');
     let audit = await pool.query<{ action: string; changed_fields: Record<string, unknown> }>(
       'SELECT action, changed_fields FROM inventory_audit_events WHERE entity_id_snapshot = $1 ORDER BY id',
       [created.id],
@@ -130,7 +120,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     const renamedIdentity = `${identity}-renamed`;
     await updateLightPoint(
       created.id,
-      { latitude: 48.701, inventory_number: renamedIdentity },
+      { latitude: 48.713505, inventory_number: renamedIdentity },
       adminId,
       'integration admin',
     );
@@ -150,8 +140,8 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
       createLightPoint(
         {
           inventory_number: `${identity}-audit-fail`,
-          longitude: 21.2,
-          latitude: 48.7,
+          longitude: 21.196,
+          latitude: 48.7135,
         },
         adminId,
         'integration admin',
@@ -181,7 +171,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
   it('persists a malformed hash-prefixed CSV record as a failed source row', async () => {
     const parsedRows = parseImportSource(
       Buffer.from(
-        'inventory_number,latitude,longitude\n#something\n"#ordinary-value",48.2,17.2\nLP-AFTER-HASH,48.3,17.3',
+        'inventory_number,latitude,longitude\n#something\n"#ordinary-value",48.711,21.196\nLP-AFTER-HASH,48.7115,21.1965',
       ),
       'text/csv',
       `${prefix}hash-records.csv`,
@@ -214,7 +204,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
   it('keeps a text pole id with a comma and spaces intact through create, rename and audit', async () => {
     const identity = `${prefix}SOL 001, Aténska`;
     const created = await createLightPoint(
-      { inventory_number: `  ${identity}  `, longitude: 21.262478, latitude: 48.758672 },
+      { inventory_number: `  ${identity}  `, longitude: 21.19631239, latitude: 48.71379336 },
       adminId,
       'integration admin',
     );
@@ -237,7 +227,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     await pool.query(`ALTER TABLE inventory_audit_events ADD CONSTRAINT test_update_audit_failure
       CHECK (inventory_number_snapshot <> '${prefix}update-audit-fail')`);
     try {
-      await expect(updateLightPoint(id, { latitude: 48.8 }, adminId, 'integration admin')).rejects.toMatchObject({
+      await expect(updateLightPoint(id, { latitude: 48.714 }, adminId, 'integration admin')).rejects.toMatchObject({
         constraint: 'test_update_audit_failure',
       });
       const after = await coordinatesOf(id);
@@ -256,14 +246,14 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     ]);
 
     const preview = await createPreview('partial', [
-      { inventory_number: ` ${prefix}new `, longitude: 21.1, latitude: 48.1 },
-      { inventory_number: `${prefix}new`, longitude: 21.1, latitude: 48.1 },
-      { inventory_number: existingOff, longitude: 21.2, latitude: 48.2 },
-      { inventory_number: `${prefix}invalid`, longitude: 'not-a-number', latitude: 48.2 },
-      { inventory_number: `${prefix}conflict`, longitude: 21.3, latitude: 48.3 },
-      { inventory_number: `${prefix}conflict`, longitude: 21.4, latitude: 48.3 },
-      { inventory_number: `${prefix}other`, longitude: 0, latitude: 48 },
-      { inventory_number: `${prefix}import-audit-fail`, longitude: 21.5, latitude: 48.5 },
+      { inventory_number: ` ${prefix}new `, longitude: 21.1955, latitude: 48.7105 },
+      { inventory_number: `${prefix}new`, longitude: 21.1955, latitude: 48.7105 },
+      { inventory_number: existingOff, longitude: 21.196, latitude: 48.711 },
+      { inventory_number: `${prefix}invalid`, longitude: 'not-a-number', latitude: 48.711 },
+      { inventory_number: `${prefix}conflict`, longitude: 21.1965, latitude: 48.7115 },
+      { inventory_number: `${prefix}conflict`, longitude: 21.197, latitude: 48.7115 },
+      { inventory_number: `${prefix}other`, longitude: 21.1972, latitude: 48.7122 },
+      { inventory_number: `${prefix}import-audit-fail`, longitude: 21.1975, latitude: 48.7125 },
     ]);
     expect(preview.totalRows).toBe(8);
     expect(preview.summary).toMatchObject({ toCreate: 3, toUpdate: 1, skipped: 1, errors: 3 });
@@ -324,7 +314,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
       Number(batch.total_rows),
     );
     const offAfter = await coordinatesOf(existingOffId);
-    expect([offAfter.longitude, offAfter.latitude]).toEqual([21.25, 48.75]);
+    expect([offAfter.longitude, offAfter.latitude]).toEqual([21.19625, 48.71375]);
     expect(offAfter.updated_at.toISOString()).toBe(offUpdatedAt.rows[0].updated_at.toISOString());
     const offAudit = await pool.query('SELECT id FROM inventory_audit_events WHERE inventory_number_snapshot = $1', [
       existingOff,
@@ -364,16 +354,16 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
 
     const updateIdentity = `${prefix}update-on`;
     const unchangedIdentity = `${prefix}unchanged-on`;
-    const updateId = await insertFixture(updateIdentity, { longitude: 21.0, latitude: 48.0 });
+    const updateId = await insertFixture(updateIdentity, { longitude: 21.195, latitude: 48.71 });
     const unchangedId = await insertFixture(unchangedIdentity);
     const unchangedBefore = await pool.query<{ updated_at: Date }>(
       'SELECT updated_at FROM light_points WHERE id = $1',
       [unchangedId],
     );
     const onPreview = await createPreview('update-on', [
-      { inventory_number: updateIdentity, longitude: 21.25, latitude: 48.75 },
-      { inventory_number: unchangedIdentity, longitude: 21.25, latitude: 48.75 },
-      { inventory_number: `${prefix}created-on`, longitude: 21.26, latitude: 48.76 },
+      { inventory_number: updateIdentity, longitude: 21.19625, latitude: 48.71375 },
+      { inventory_number: unchangedIdentity, longitude: 21.19625, latitude: 48.71375 },
+      { inventory_number: `${prefix}created-on`, longitude: 21.1963, latitude: 48.7138 },
     ]);
     const on = await confirmImport(adminId, onPreview.previewId, true);
     const onBatch = await waitForBatch(on.batchId);
@@ -388,7 +378,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
       failed_rows: 0,
     });
     const updated = await coordinatesOf(updateId);
-    expect([updated.longitude, updated.latitude]).toEqual([21.25, 48.75]);
+    expect([updated.longitude, updated.latitude]).toEqual([21.19625, 48.71375]);
     const unchangedAfter = await pool.query<{ updated_at: Date }>('SELECT updated_at FROM light_points WHERE id = $1', [
       unchangedId,
     ]);
@@ -405,16 +395,16 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     );
     expect(onAudit.rows.map((row) => row.action).sort()).toEqual(['create', 'update']);
     expect(onAudit.rows.find((row) => row.action === 'update')?.changed_fields).toMatchObject({
-      latitude: { before: 48, after: 48.75 },
-      longitude: { before: 21, after: 21.25 },
+      latitude: { before: 48.71, after: 48.71375 },
+      longitude: { before: 21.195, after: 21.19625 },
     });
     expect(canonicalizeInventoryNumber(`${prefix}new`)).toBe(`${prefix}new`);
 
     const mixedExisting = `${prefix}mixed-existing`;
     const mixedExistingId = await insertFixture(mixedExisting);
     const mixedPreview = await createPreview('mixed-existing-and-new', [
-      { inventory_number: mixedExisting, longitude: 21.3, latitude: 48.7 },
-      { inventory_number: `${prefix}mixed-new`, longitude: 21.31, latitude: 48.71 },
+      { inventory_number: mixedExisting, longitude: 21.1965, latitude: 48.7135 },
+      { inventory_number: `${prefix}mixed-new`, longitude: 21.19655, latitude: 48.71355 },
     ]);
     const mixedConfirmed = await confirmImport(adminId, mixedPreview.previewId, false);
     const mixedBatch = await waitForBatch(mixedConfirmed.batchId);
@@ -437,12 +427,12 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     const createdLine = mixedOutcomes.items.find((row) => row.outcome === 'created')!.source_row_number;
     expect([await linesOnPage(1, 'created'), await linesOnPage(2, 'created')]).toEqual([[createdLine], []]);
     const mixedKept = await coordinatesOf(mixedExistingId);
-    expect([mixedKept.longitude, mixedKept.latitude]).toEqual([21.25, 48.75]);
+    expect([mixedKept.longitude, mixedKept.latitude]).toEqual([21.19625, 48.71375]);
     const mixedCreated = await pool.query<{ longitude: number; latitude: number }>(
       'SELECT ST_X(geom) AS longitude, ST_Y(geom) AS latitude FROM light_points WHERE inventory_number = $1',
       [`${prefix}mixed-new`],
     );
-    expect(mixedCreated.rows).toEqual([{ longitude: 21.31, latitude: 48.71 }]);
+    expect(mixedCreated.rows).toEqual([{ longitude: 21.19655, latitude: 48.71355 }]);
     const mixedAudits = await pool.query<{ inventory_number_snapshot: string; action: string }>(
       'SELECT inventory_number_snapshot, action FROM inventory_audit_events WHERE import_batch_id = $1',
       [mixedConfirmed.batchId],
@@ -455,8 +445,8 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     const preview = await createPreview('expires', [
       {
         inventory_number: `${prefix}preview-expired`,
-        longitude: 21.4,
-        latitude: 48.4,
+        longitude: 21.197,
+        latitude: 48.712,
       },
     ]);
     await pool.query(
@@ -476,16 +466,16 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     const activePreview = await createPreview('active-lease', [
       {
         inventory_number: `${prefix}active-lease`,
-        longitude: 21.25,
-        latitude: 48.75,
+        longitude: 21.19625,
+        latitude: 48.71375,
       },
     ]);
     const activeBatch = await confirmImport(adminId, activePreview.previewId, false);
     const queuedPreview = await createPreview('waiting-lease', [
       {
         inventory_number: `${prefix}waiting-lease`,
-        longitude: 21.26,
-        latitude: 48.76,
+        longitude: 21.1963,
+        latitude: 48.7138,
       },
     ]);
     const queuedBatch = await confirmImport(adminId, queuedPreview.previewId, false);
@@ -534,16 +524,16 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
       'restart',
       identities.map((inventory_number, index) => ({
         inventory_number,
-        longitude: 21.1 + index / 100,
-        latitude: 48.1 + index / 100,
+        longitude: 21.1955 + index / 10_000,
+        latitude: 48.7105 + index / 10_000,
       })),
     );
     const { batchId } = await confirmImport(adminId, preview.previewId, false);
     const secondPreview = await createPreview('fifo-second', [
       {
         inventory_number: `${prefix}restart-third`,
-        longitude: 21.3,
-        latitude: 48.3,
+        longitude: 21.1965,
+        latitude: 48.7115,
       },
     ]);
     const secondBatch = await confirmImport(adminId, secondPreview.previewId, false);
@@ -673,8 +663,8 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
 
   it('importing the same file twice is idempotent: the second run reports everything unchanged and writes no audit', async () => {
     const file = [
-      { inventory_number: `${prefix}idem-numeric`, longitude: 21.31, latitude: 48.81 },
-      { inventory_number: `${prefix}idem-SOL 001, Aténska`, longitude: 21.262478, latitude: 48.758672 },
+      { inventory_number: `${prefix}idem-numeric`, longitude: 21.19655, latitude: 48.71405 },
+      { inventory_number: `${prefix}idem-SOL 001, Aténska`, longitude: 21.19631239, latitude: 48.71379336 },
     ];
     try {
       await startImportQueueWorker();

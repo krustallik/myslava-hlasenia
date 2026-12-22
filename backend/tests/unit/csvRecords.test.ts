@@ -32,6 +32,12 @@ describe('parseCsvRecords', () => {
     ]);
   });
 
+  it('gives up early on a file that is no list of lamps', () => {
+    expect(() => parseCsvRecords(`a,b\n${'x'.repeat(5_000_000)}`)).toThrow('Riadok 2 obsahuje príliš dlhý text');
+    expect(() => parseCsvRecords(`"${'x'.repeat(20_000)}`)).toThrow('Riadok 1 obsahuje príliš dlhý text');
+    expect(() => parseCsvRecords(','.repeat(1000))).toThrow('Riadok 1 má priveľa stĺpcov');
+  });
+
   it('keeps a quote that appears inside an unquoted cell', () => {
     expect(parseCsvRecords('a"b,c\n')).toEqual([['a"b', 'c']]);
   });

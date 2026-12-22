@@ -1,38 +1,43 @@
-import type { FaultHistoryStore } from '../../src/services/faultHistory/types.js';
+import { randomBytes, randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 
-export const ATTEMPT_ID = '4ddc41c3-ce9f-4dd4-9ec0-6c7f7b7f43cf';
+/** In the middle of Myslava, and a place in the centre of Košice. */
+export const INSIDE = { latitude: 48.7125, longitude: 21.1985 };
+export const OUTSIDE = { latitude: 48.7208, longitude: 21.2577 };
 
-export const REPORT_FIELDS = {
-  'properties[vyber_sluzby]': '2',
-  'properties[tel_cislo]': '+421900000001',
-  email: 'resident@example.test',
-  locale: 'sk',
-  lightPointId: '77',
-  submissionAttemptId: ATTEMPT_ID,
-};
+export const newToken = () => randomBytes(32).toString('base64url');
+
+export function reportFields(fields: Record<string, string | undefined> = {}): Record<string, string | undefined> {
+  return {
+    kind: 'disorder',
+    category: 'dump',
+    latitude: String(INSIDE.latitude),
+    longitude: String(INSIDE.longitude),
+    description: 'Pohodený nábytok',
+    name: 'Skúšobný Obyvateľ',
+    phone: '0905 123 456',
+    email: 'obyvatel@example.test',
+    consentVersion: '2026-12-22',
+    locale: 'sk',
+    attemptId: randomUUID(),
+    trackingToken: newToken(),
+    ...fields,
+  };
+}
 
 /** A valid report; `undefined` leaves the field out. */
-export function reportForm(
-  fields: Record<string, string | undefined> = {},
-  files: Array<{ name: string; bytes: number }> = [],
-): FormData {
+export function reportForm(fields: Record<string, string | undefined> = {}, photos: readonly Buffer[] = []): FormData {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ ...REPORT_FIELDS, ...fields })) {
-    if (value !== undefined) form.append(key, value);
-  }
-  for (const { name, bytes } of files) {
-    form.append('files[]', new Blob([new Uint8Array(bytes)], { type: 'application/octet-stream' }), name);
-  }
+  for (const [key, value] of Object.entries(reportFields(fields))) if (value !== undefined) form.append(key, value);
+  photos.forEach((photo, index) => form.append('photos', new Blob([new Uint8Array(photo)]), `photo-${index}.jpg`));
   return form;
 }
 
-/** Accepts every report without a database. */
-export const acceptingHistory: FaultHistoryStore = {
-  async recordSubmission(_input, authorize) {
-    if (authorize && !(await authorize({} as never))) return { authorized: false };
-    return { authorized: true, automaticNotes: [] };
-  },
-  async listHistory() {
-    return { items: [], total: 0 };
-  },
-};
+/** A photograph with the place and the phone written in it, lying on its side as phones save it. */
+export function phonePhoto(width = 2400, height = 1200): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: '#446688' } })
+    .withExif({ IFD0: { Make: 'SecretPhone' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '48/1 42/1 0/1' } })
+    .withMetadata({ orientation: 6 })
+    .jpeg()
+    .toBuffer();
+}

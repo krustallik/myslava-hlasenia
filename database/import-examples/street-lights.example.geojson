@@ -1,8 +1,8 @@
 {
   "type": "FeatureCollection",
   "features": [
-    { "type": "Feature", "properties": { "inventoryNumber": "VO-001" }, "geometry": { "type": "Point", "coordinates": [21.2611, 48.7164] } },
-    { "type": "Feature", "properties": { "inventoryNumber": "VO-002" }, "geometry": { "type": "Point", "coordinates": [21.2620, 48.7170] } },
-    { "type": "Feature", "properties": { "inventoryNumber": "VO-003" }, "geometry": { "type": "Point", "coordinates": [21.2629, 48.7176] } }
+    { "type": "Feature", "properties": { "inventoryNumber": "VO-001" }, "geometry": { "type": "Point", "coordinates": [21.1963055, 48.713582] } },
+    { "type": "Feature", "properties": { "inventoryNumber": "VO-002" }, "geometry": { "type": "Point", "coordinates": [21.19631, 48.713585] } },
+    { "type": "Feature", "properties": { "inventoryNumber": "VO-003" }, "geometry": { "type": "Point", "coordinates": [21.1963145, 48.713588] } }
   ]
 }

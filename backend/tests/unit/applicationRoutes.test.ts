@@ -19,7 +19,7 @@ const productionTestEnv: Record<string, string> = {
 };
 
 async function startServer(env: Record<string, string | undefined> = { NODE_ENV: 'test' }): Promise<void> {
-  server = createServer(createApp(env, { serviceAreaClassifier: () => 'inside' }));
+  server = createServer(createApp(env));
   await new Promise<void>((resolve, reject) => {
     server?.once('error', reject);
     server?.listen(0, '127.0.0.1', resolve);

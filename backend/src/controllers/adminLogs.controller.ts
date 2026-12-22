@@ -66,13 +66,3 @@ function readPage(req: Request, defaultLimit: number): { limit: number; offset: 
   }
   return { limit, offset };
 }
-
-export const getIntegrationLogs = asyncHandler(async (_req, res) => {
-  const { rows } = await pool.query(
-    `SELECT id, reference_code, integration_type, status, error_message, created_at
-     FROM integration_logs
-     ORDER BY created_at DESC
-     LIMIT 100`,
-  );
-  res.json({ success: true, data: rows });
-});

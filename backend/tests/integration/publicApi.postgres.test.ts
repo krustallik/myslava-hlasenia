@@ -1,279 +1,238 @@
-import { randomUUID } from 'node:crypto';
+import { request } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
-import {
-  seededInventory,
-  seededSubmissionAttemptIds,
-  baseUrl,
-  startApi,
-  createAdmin,
-  cookieHeader,
-  cleanUpAfterEachTest,
-} from '../support/apiServer.js';
+import { baseUrl, cleanUpAfterEachTest, jsonOf, seedLamp, startApi } from '../support/apiServer.js';
+import { INSIDE, newToken, OUTSIDE, phonePhoto, reportFields, reportForm } from '../support/reportForm.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 cleanUpAfterEachTest();
 
-describe.skipIf(!databaseTestsEnabled)('public HTTP API with a real database', () => {
-  it('serves public inventory, validates IDs, and requires an admin session for inventory mutation', async () => {
+type Fields = Parameters<typeof reportForm>[0];
+
+const send = (fields: Fields = {}, photos: readonly Buffer[] = []) =>
+  fetch(`${baseUrl}/api/reports`, { method: 'POST', body: reportForm(fields, photos) });
+const get = async (path: string, headers: Record<string, string> = {}) => {
+  const response = await fetch(`${baseUrl}/api${path}`, { headers });
+  return { status: response.status, body: await jsonOf(response), headers: response.headers };
+};
+const countReports = async () =>
+  (await pool.query<{ total: number }>('SELECT COUNT(*)::int AS total FROM reports')).rows[0].total;
+
+describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
+  it('gets the area, and lamps without anything private', async () => {
     await startApi();
-    expect(await (await fetch(`${baseUrl}/api/health`)).json()).toEqual({ status: 'ok' });
-    const publicList = await fetch(`${baseUrl}/api/light-points`);
-    expect(publicList.status).toBe(200);
-    expect(((await publicList.json()) as { success: boolean; data: unknown[] }).success).toBe(true);
-    expect((await fetch(`${baseUrl}/api/light-points?bbox=21.2%2C48.6%2C21.4%2C48.8`)).status).toBe(200);
-    expect((await fetch(`${baseUrl}/api/light-points?bbox=21.2&bbox=21.4`)).status).toBe(400);
-    expect(await (await fetch(`${baseUrl}/api/light-points/not-a-number`)).json()).toMatchObject({
-      success: false,
-      message: 'Svetelný bod sa nenašiel',
+    const lamp = await seedLamp('PUB-1', INSIDE.latitude, INSIDE.longitude);
+    const site = await get('/site');
+    expect(site.body.data).toMatchObject({
+      retention: { days: 180, limitDays: 730 },
+      area: { bounds: { west: 21.1688012 } },
     });
-    expect(await (await fetch(`${baseUrl}/api/admin/street-lights`)).json()).toMatchObject({
-      success: false,
-      message: 'Authentication required',
-    });
-    expect((await fetch(`${baseUrl}/api/admin/street-lights/1`, { method: 'DELETE' })).status).toBe(401);
-    expect((await fetch(`${baseUrl}/api/admin/reports/history`)).status).toBe(401);
-    expect((await fetch(`${baseUrl}/api/admin/reports/overview`)).status).toBe(401);
+    expect(site.body.data.area.boundary.length).toBeGreaterThan(900);
+
+    expect((await get('/lamps')).body.data).toContainEqual({ id: lamp, number: 'PUB-1', ...INSIDE, reportedAt: null });
+    expect((await send({ kind: 'lamp', category: 'not_lit', lightPointId: String(lamp) })).status).toBe(201);
+    const reported = (await get('/lamps')).body.data.find(({ id }: { id: number }) => id === lamp);
+    expect(Object.keys(reported).sort()).toEqual(['id', 'latitude', 'longitude', 'number', 'reportedAt']);
+    expect(reported.reportedAt).toEqual(expect.any(String));
+    // A reported lamp is shown on the layer of lamps only.
+    expect((await get('/disorders?period=all')).body.data).toEqual([]);
   });
 
-  it('saves a report to PostgreSQL and exposes only metadata and notes in admin history', async () => {
-    const admin = await createAdmin();
+  it('lets the browser skip downloading what has not changed', async () => {
     await startApi();
-    const login = await fetch(`${baseUrl}/api/admin/auth/login`, {
+    const first = await fetch(`${baseUrl}/api/lamps`);
+    expect(first.headers.get('cache-control')).toBe('no-cache');
+    // fetch() would add "do not use any memory" to such a request; a browser does not.
+    const again = await new Promise((resolve, reject) => {
+      request(`${baseUrl}/api/lamps`, { headers: { 'if-none-match': first.headers.get('etag')! } }, (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      })
+        .on('error', reject)
+        .end();
+    });
+    expect(again).toBe(304);
+  });
+
+  it('sends a disorder with photographs; the public sees only what, where and when', async () => {
+    await startApi();
+    const response = await send({}, [await phonePhoto(), await phonePhoto(300, 200)]);
+    expect(response.status).toBe(201);
+    const { number, duplicate } = (await jsonOf(response)).data;
+    expect({ number, duplicate }).toEqual({ number: expect.any(Number), duplicate: false });
+
+    const { body } = await get('/disorders');
+    expect(body.data).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        category: 'dump',
+        status: 'new',
+        submittedAt: expect.any(String),
+        closedAt: null,
+        ...INSIDE,
+        publicNote: null,
+        description: null,
+        photos: [],
+      },
+    ]);
+    expect(JSON.stringify(body)).not.toMatch(/Obyvate|905|example|nábytok/);
+
+    const { rows } = await pool.query('SELECT id FROM report_photos ORDER BY position');
+    expect(rows).toHaveLength(2);
+    expect((await get(`/photos/${rows[0].id}`)).status).toBe(404);
+    const { rows: stored } = await pool.query('SELECT contact_phone, contact_name, consent_version FROM reports');
+    expect(stored).toEqual([
+      { contact_phone: '+421905123456', contact_name: 'Skúšobný Obyvateľ', consent_version: '2026-12-22' },
+    ]);
+  });
+
+  it('stores the same form once, however many times it arrives', async () => {
+    await startApi();
+    const fields = reportFields();
+    const answers = await Promise.all([send(fields), send(fields), send(fields)]);
+    const receipts = await Promise.all(answers.map(async (answer) => (await jsonOf(answer)).data));
+    expect(new Set(receipts.map(({ number }) => number)).size).toBe(1);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 200, 201]);
+    expect((await jsonOf(send(fields))).data).toEqual({ number: receipts[0].number, duplicate: true });
+    expect(await countReports()).toBe(1);
+    // Somebody who only guessed the number of the form learns nothing.
+    expect((await send({ ...fields, trackingToken: newToken() })).status).toBe(409);
+  });
+
+  it.each<[string, Fields, number, object]>([
+    ['a place outside Myslava', { latitude: '48.7208', longitude: '21.2577' }, 422, { code: 'REPORT_OUTSIDE_AREA' }],
+    [
+      'a lamp that is gone',
+      { kind: 'lamp', category: 'not_lit', lightPointId: '999999' },
+      404,
+      { code: 'REPORT_LAMP_UNKNOWN' },
+    ],
+    ['no consent', { consentVersion: '' }, 400, { code: 'REPORT_INVALID', details: { field: 'consent' } }],
+    ['no phone', { phone: '' }, 400, { code: 'REPORT_INVALID', details: { field: 'phone' } }],
+  ])('refuses %s and stores nothing', async (_name, fields, status, body) => {
+    await startApi();
+    const response = await send(fields);
+    expect(response.status).toBe(status);
+    expect(await jsonOf(response)).toMatchObject({ success: false, ...body });
+    expect(await countReports()).toBe(0);
+  });
+
+  it('refuses files that are no photographs, too large or too many, and stores nothing', async () => {
+    await startApi({ reportUploadLimits: { maxFileBytes: 60_000, maxFiles: 2, maxTotalBytes: 80_000 } });
+    const small = await phonePhoto(100, 100);
+    const answer = async (photos: Buffer[]) => {
+      const response = await send({}, photos);
+      return [response.status, (await jsonOf(response)).code];
+    };
+    expect(await answer([small, Buffer.from('text')])).toEqual([400, 'REPORT_PHOTO_UNREADABLE']);
+    expect(await answer([Buffer.alloc(60_001)])).toEqual([413, 'REPORT_TOO_LARGE']);
+    expect(await answer([Buffer.alloc(50_000), Buffer.alloc(50_000)])).toEqual([413, 'REPORT_TOO_LARGE']);
+    expect((await answer([small, small, small]))[0]).toBeGreaterThanOrEqual(400);
+    expect(await countReports()).toBe(0);
+  });
+
+  it('refuses something other than a form', async () => {
+    await startApi();
+    const json = await fetch(`${baseUrl}/api/reports`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: admin.username, password: admin.password }),
+      body: JSON.stringify(reportFields()),
     });
-    expect(login.status).toBe(200);
-    const adminCookies = cookieHeader(login);
-
-    const inventoryNumber = `COV-REPORT-${randomUUID()}`;
-    seededInventory.push(inventoryNumber);
-    const createPoint = await fetch(`${baseUrl}/api/admin/street-lights`, {
-      method: 'POST',
-      headers: { Cookie: adminCookies, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ inventory_number: inventoryNumber, latitude: 48.7164, longitude: 21.2611 }),
-    });
-    expect(createPoint.status).toBe(201);
-    const point = (await createPoint.json()) as { data: { id: number } };
-    await pool.query(
-      `INSERT INTO fault_report_history
-         (submitted_at, service_code, fault_type_code, target_kind, light_point_id, target_geom)
-       SELECT clock_timestamp() - interval '1 day', 2, 'Q10', 'light-point', id, geom
-         FROM light_points WHERE id = $1`,
-      [point.data.id],
-    );
-
-    const privateDescription = `PRIVATE-SYNTHETIC-REPORT-${randomUUID()}`;
-    const privateAttachmentName = `PRIVATE-SYNTHETIC-FILE-${randomUUID()}.txt`;
-    const privateAttachmentText = `PRIVATE-SYNTHETIC-ATTACHMENT-${randomUUID()}`;
-    const submission = new FormData();
-    submission.set('properties[vyber_sluzby]', '2');
-    submission.set('lightPointId', String(point.data.id));
-    submission.set('properties[tel_cislo]', '+421900000000');
-    submission.set('email', 'resident@example.test');
-    submission.set('locale', 'sk');
-    submission.set('submissionAttemptId', randomUUID());
-    submission.set('properties[detail_decription]', privateDescription);
-    submission.set('properties[typ_poruchy]', 'Q10');
-    const submissionAttemptId = randomUUID();
-    seededSubmissionAttemptIds.push(submissionAttemptId);
-    submission.set('submissionAttemptId', submissionAttemptId);
-    submission.append('files[]', new Blob([privateAttachmentText], { type: 'text/plain' }), privateAttachmentName);
-
-    const publicResponse = await fetch(`${baseUrl}/api/reports`, {
-      method: 'POST',
-      body: submission,
-    });
-    const publicBody = await publicResponse.text();
-    expect(publicResponse.status).toBe(200);
-    expect(JSON.parse(publicBody)).toEqual({
-      success: true,
-      duplicate: false,
-      forwarded: false,
-      filesReceived: 1,
-      receiptId: submissionAttemptId,
-    });
-    expect(publicBody).not.toContain('Posledné predchádzajúce hlásenie na svetelnom bode');
-    for (const privateValue of [
-      privateDescription,
-      privateAttachmentName,
-      privateAttachmentText,
-      'resident@example.test',
-      '+421900000000',
-    ]) {
-      expect(publicBody).not.toContain(privateValue);
-    }
-
-    const changedDescription = `PRIVATE-CHANGED-REPORT-${randomUUID()}`;
-    submission.set('properties[detail_decription]', changedDescription);
-    submission.set('properties[typ_poruchy]', 'Q1');
-    const duplicateResponse = await fetch(`${baseUrl}/api/reports`, {
-      method: 'POST',
-      body: submission,
-    });
-    const duplicateBody = (await duplicateResponse.json()) as Record<string, unknown>;
-    expect(duplicateResponse.status).toBe(200);
-    expect(duplicateBody).toEqual({
-      success: true,
-      duplicate: true,
-      forwarded: false,
-      filesReceived: 1,
-      receiptId: submissionAttemptId,
-    });
-    expect(JSON.stringify(duplicateBody)).not.toContain(changedDescription);
-    const duplicatePersistence = await pool.query<{ attempts: string; matching_history: string; fault_type: string }>(
-      `SELECT COUNT(DISTINCT attempt.attempt_id)::text AS attempts,
-              COUNT(DISTINCT history.id)::text AS matching_history,
-              MIN(history.fault_type_code) AS fault_type
-         FROM report_submission_attempts attempt
-         JOIN fault_report_history history ON history.id = attempt.history_id
-        WHERE attempt.attempt_id = $1`,
-      [submissionAttemptId],
-    );
-    expect(duplicatePersistence.rows[0]).toEqual({ attempts: '1', matching_history: '1', fault_type: 'Q10' });
-
-    const historyResponse = await fetch(`${baseUrl}/api/admin/reports/history?limit=10&offset=0`, {
-      headers: { Cookie: adminCookies },
-    });
-    expect(historyResponse.status).toBe(200);
-    const historyBody = await historyResponse.text();
-    expect(historyBody).toContain(`"light_point_id":${point.data.id}`);
-    expect(historyBody).toContain('"service_code":2');
-    expect(historyBody).toContain('"fault_type_code":"Q10"');
-    expect(historyBody).toContain('"automatic_notes":["');
-    expect(historyBody).toContain('"Posledné predchádzajúce hlásenie na svetelnom bode ');
-    for (const privateValue of [
-      privateDescription,
-      privateAttachmentName,
-      privateAttachmentText,
-      'resident@example.test',
-      '+421900000000',
-    ]) {
-      expect(historyBody).not.toContain(privateValue);
-    }
-
-    const persisted = await pool.query<{ row: string }>(
-      `SELECT to_jsonb(report)::text AS row FROM fault_report_history report
-        WHERE light_point_id = $1 ORDER BY submitted_at DESC, id DESC LIMIT 1`,
-      [point.data.id],
-    );
-    expect(persisted.rows[0]?.row).toContain('Posledné predchádzajúce hlásenie na svetelnom bode ');
-    for (const privateValue of [
-      privateDescription,
-      privateAttachmentName,
-      privateAttachmentText,
-      'resident@example.test',
-      '+421900000000',
-    ]) {
-      expect(persisted.rows[0]?.row).not.toContain(privateValue);
-    }
-
-    // The stored history row carries no locality or location block any more.
-    const nulls = await pool.query<{ locality: string | null; location_block_code: string | null }>(
-      `SELECT history.locality, history.location_block_code
-         FROM report_submission_attempts attempt
-         JOIN fault_report_history history ON history.id = attempt.history_id
-        WHERE attempt.attempt_id = $1`,
-      [submissionAttemptId],
-    );
-    expect(nulls.rows[0]).toEqual({ locality: null, location_block_code: null });
-
-    // A resident cannot point a report at an arbitrary map position any more.
-    const customAttemptId = randomUUID();
-    seededSubmissionAttemptIds.push(customAttemptId);
-    const customSubmission = new FormData();
-    customSubmission.set('properties[vyber_sluzby]', '2');
-    customSubmission.set('lightPointId', String(point.data.id));
-    customSubmission.set('properties[tel_cislo]', '+421900000000');
-    customSubmission.set('email', 'resident@example.test');
-    customSubmission.set('locale', 'sk');
-    customSubmission.set('submissionAttemptId', customAttemptId);
-    customSubmission.set('reportTarget', JSON.stringify({ kind: 'custom', latitude: 48.7164, longitude: 21.2611 }));
-    const customResponse = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: customSubmission });
-    expect(customResponse.status).toBe(400);
-    const customPersistence = await pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM report_submission_attempts WHERE attempt_id = $1',
-      [customAttemptId],
-    );
-    expect(customPersistence.rows[0]?.count).toBe('0');
+    expect(json.status).toBeLessThan(500);
+    expect((await fetch(`${baseUrl}/api/reports`, { method: 'POST' })).status).toBe(400);
+    const wrongField = reportForm();
+    wrongField.append('anything', new Blob(['x']), 'x.jpg');
+    expect((await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: wrongField })).status).toBe(400);
   });
 
-  it('answers 404 and records nothing when the selected lamp was deleted before the report arrived', async () => {
+  it('shows disorders of the chosen period and never the rejected ones', async () => {
     await startApi();
-    const attemptId = randomUUID();
-    seededSubmissionAttemptIds.push(attemptId);
-    const inventoryNumber = `COV-GONE-${randomUUID()}`;
-    seededInventory.push(inventoryNumber);
-    const inserted = await pool.query<{ id: number }>(
-      `INSERT INTO light_points (inventory_number, geom)
-       VALUES ($1, ST_SetSRID(ST_MakePoint(21.2611, 48.7164), 4326)) RETURNING id`,
-      [inventoryNumber],
-    );
-    const lampId = inserted.rows[0]!.id;
-    await pool.query('DELETE FROM light_points WHERE id = $1', [lampId]);
-
-    const submission = new FormData();
-    submission.set('properties[vyber_sluzby]', '2');
-    submission.set('lightPointId', String(lampId));
-    submission.set('properties[tel_cislo]', '+421900000000');
-    submission.set('email', 'resident@example.test');
-    submission.set('locale', 'sk');
-    submission.set('submissionAttemptId', attemptId);
-
-    const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: submission });
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ success: false, error: { code: 'REPORT_INVALID_LAMP' } });
-    const attempt = await pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM report_submission_attempts WHERE attempt_id = $1',
-      [attemptId],
-    );
-    const history = await pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM fault_report_history WHERE light_point_id = $1',
-      [lampId],
-    );
-    expect(attempt.rows[0]?.count).toBe('0');
-    expect(history.rows[0]?.count).toBe('0');
+    for (const age of ['1 day', '40 days', '200 days', '400 days']) {
+      const { number } = (await jsonOf(send())).data;
+      await pool.query('UPDATE reports SET submitted_at = NOW() - $2::interval WHERE id = $1', [number, age]);
+    }
+    const count = async (query: string) => (await get(`/disorders${query}`)).body.data.length;
+    expect(await count('')).toBe(1);
+    expect(await count('?period=month')).toBe(1);
+    expect(await count('?period=half-year')).toBe(2);
+    expect(await count('?period=year')).toBe(3);
+    expect(await count('?period=all')).toBe(4);
+    expect((await get('/disorders?period=century')).status).toBe(400);
+    expect((await get('/disorders?period=all&period=year')).status).toBe(400);
+    await pool.query("UPDATE reports SET status = 'rejected', closed_at = NOW()");
+    expect(await count('?period=all')).toBe(0);
   });
 
-  it('rejects a report for a lamp outside the committed Košice polygon before persistence', async () => {
-    await startApi(true);
-    const attemptId = randomUUID();
-    seededSubmissionAttemptIds.push(attemptId);
-    const inventoryNumber = `COV-OUTSIDE-${randomUUID()}`;
-    seededInventory.push(inventoryNumber);
-    const inserted = await pool.query<{ id: number }>(
-      `INSERT INTO light_points (inventory_number, geom)
-       VALUES ($1, ST_SetSRID(ST_MakePoint(0, 0), 4326)) RETURNING id`,
-      [inventoryNumber],
-    );
-    const lampId = inserted.rows[0]!.id;
-    const submission = new FormData();
-    submission.set('properties[vyber_sluzby]', '2');
-    submission.set('lightPointId', String(lampId));
-    submission.set('properties[tel_cislo]', '+421900000000');
-    submission.set('email', 'resident@example.test');
-    submission.set('locale', 'sk');
-    submission.set('submissionAttemptId', attemptId);
-    submission.set('properties[detail_decription]', 'Synthetic outside-location report');
-    submission.set('properties[typ_poruchy]', 'Q10');
-
-    const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: submission });
-    expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({
-      success: false,
-      error: { code: 'REPORT_INVALID_LAMP' },
+  it('follows the report by the private link, and nobody else can', async () => {
+    await startApi();
+    const token = newToken();
+    const { number } = (await jsonOf(send({ trackingToken: token }, [await phonePhoto(300, 200)]))).data;
+    const mine = await get('/my-report', { 'x-report-token': token });
+    expect(mine.headers.get('cache-control')).toBe('no-store');
+    expect(mine.body.data).toMatchObject({
+      number,
+      status: 'new',
+      description: 'Pohodený nábytok',
+      phone: '+421905123456',
+      email: 'obyvatel@example.test',
+      photos: [expect.any(String)],
+      history: [{ status: 'new', at: expect.any(String) }],
     });
+    expect(mine.body.data).not.toHaveProperty('internalNote');
 
-    const attempt = await pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM report_submission_attempts WHERE attempt_id = $1',
-      [attemptId],
+    const photoUrl = `${baseUrl}/api/my-report/photos/${mine.body.data.photos[0]}?size=small`;
+    const photo = await fetch(photoUrl, { headers: { 'x-report-token': token } });
+    expect([photo.status, photo.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
+    expect((await fetch(photoUrl, { headers: { 'x-report-token': newToken() } })).status).toBe(404);
+    for (const wrong of [{}, { 'x-report-token': newToken() }, { 'x-report-token': 'x' }]) {
+      expect(await get('/my-report', wrong as Record<string, string>)).toMatchObject({
+        status: 404,
+        body: { code: 'REPORT_UNKNOWN' },
+      });
+    }
+  });
+
+  it('takes the consent back: everything personal is gone, the bare fact stays', async () => {
+    await startApi();
+    const token = newToken();
+    await send({ trackingToken: token }, [await phonePhoto(300, 200)]);
+    await pool.query('UPDATE reports SET description_public = TRUE');
+    await pool.query('UPDATE report_photos SET is_public = TRUE');
+    const withdraw = () =>
+      fetch(`${baseUrl}/api/my-report/personal-data`, { method: 'DELETE', headers: { 'x-report-token': token } });
+    expect((await withdraw()).status).toBe(200);
+    expect((await withdraw()).status).toBe(200);
+
+    const { rows } = await pool.query('SELECT * FROM reports');
+    expect(rows[0]).toMatchObject({
+      contact_name: null,
+      contact_email: null,
+      contact_phone: null,
+      description: null,
+      description_public: false,
+      personal_data_removed_by: 'resident',
+    });
+    expect(JSON.stringify(rows[0])).not.toMatch(/Obyvate|905123|example|nábytok/);
+    expect((await pool.query('SELECT 1 FROM report_photos')).rows).toEqual([]);
+    expect((await pool.query("SELECT 1 FROM report_events WHERE action = 'personal_data_removed'")).rows).toHaveLength(
+      1,
     );
-    const history = await pool.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM fault_report_history WHERE light_point_id = $1',
-      [lampId],
-    );
-    expect(attempt.rows[0]?.count).toBe('0');
-    expect(history.rows[0]?.count).toBe('0');
+    expect((await get('/disorders')).body.data).toHaveLength(1);
+  });
+
+  it('stops a script that sends reports without end', async () => {
+    await startApi();
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i += 1)
+      statuses.push((await send({ latitude: String(OUTSIDE.latitude), longitude: String(OUTSIDE.longitude) })).status);
+    expect(statuses.slice(0, 20).every((status) => status === 422)).toBe(true);
+    expect(statuses[20]).toBe(429);
+  });
+
+  it('answers unknown addresses with 404', async () => {
+    await startApi();
+    for (const path of ['/nothing', '/photos/x', '/photos/00000000-0000-4000-8000-000000000000', '/light-points']) {
+      expect((await get(path)).status, path).toBe(404);
+    }
   });
 });

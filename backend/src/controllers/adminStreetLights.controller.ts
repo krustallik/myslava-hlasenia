@@ -41,6 +41,7 @@ export const update = asyncHandler(async (req, res) => {
     inventory_number: body.inventory_number ?? body.inventoryNumber,
     ...(body.latitude === undefined ? {} : { latitude: readNumber(body.latitude) }),
     ...(body.longitude === undefined ? {} : { longitude: readNumber(body.longitude) }),
+    ...(typeof body.updated_at === 'string' ? { updated_at: body.updated_at } : {}),
   };
   const data = await streetLightsService.updateLightPoint(
     req.params.id,

@@ -53,8 +53,8 @@ export async function listStreetLights(query: ListStreetLightsQuery) {
   const pageParamIndex = params.length + 1;
   const reports = `${query.reportedOnly ? 'JOIN' : 'LEFT JOIN'} (
        SELECT light_point_id, COUNT(*)::integer AS report_count, MAX(submitted_at) AS last_report
-         FROM fault_report_history
-        WHERE target_kind = 'light-point'${periodFilter}
+         FROM reports
+        WHERE light_point_id IS NOT NULL${periodFilter}
         GROUP BY light_point_id
      ) reports ON reports.light_point_id = light_points.id`;
 
@@ -68,7 +68,6 @@ export async function listStreetLights(query: ListStreetLightsQuery) {
   const { rows } = await pool.query<
     LightPointRow & {
       created_at: Date;
-      updated_at: Date;
       report_count: number;
       last_report: Date | null;
     }
@@ -99,7 +98,7 @@ export async function listStreetLights(query: ListStreetLightsQuery) {
 export async function getStreetLightDetail(id: string | number) {
   const numericId = parseRecordId(id);
   if (numericId === null) throw new AppError(400, 'Neplatné ID svetelného bodu');
-  const { rows } = await pool.query<LightPointRow & { created_at: Date; updated_at: Date }>(
+  const { rows } = await pool.query<LightPointRow & { created_at: Date }>(
     `SELECT id, inventory_number, ST_Y(geom)::text AS latitude, ST_X(geom)::text AS longitude,
             created_at, updated_at
      FROM light_points WHERE id = $1`,

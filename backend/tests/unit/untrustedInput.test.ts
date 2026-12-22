@@ -15,16 +15,11 @@ import * as controller from '../../src/controllers/adminStreetLights.controller.
 import * as importController from '../../src/controllers/adminStreetLightsImport.controller.js';
 import { getStreetLightDetail, listStreetLights } from '../../src/services/adminStreetLights.service.js';
 import { buildStreetLightFilters } from '../../src/services/adminStreetLightsFilters.js';
-import {
-  createLightPoint,
-  deleteLightPoint,
-  getLightPointById,
-  updateLightPoint,
-} from '../../src/services/lightPoints.service.js';
+import { createLightPoint, deleteLightPoint, updateLightPoint } from '../../src/services/lightPoints.service.js';
 import { confirmImport, getImportPreviewPage } from '../support/streetLightsImport.js';
 
 const TOO_BIG = '99999999999';
-const good = { inventory_number: 'L-1', latitude: 48.7, longitude: 21.2 };
+const good = { inventory_number: 'L-1', latitude: 48.7135, longitude: 21.196 };
 
 beforeEach(() => {
   query.mockReset().mockResolvedValue({ rows: [] });
@@ -41,7 +36,9 @@ async function send(handler: typeof controller.create, request: object) {
 /** The only query that may run is the one that reads the lamp. */
 function storedLamp(latitude: string, longitude: string) {
   const client = {
-    query: vi.fn().mockResolvedValue({ rows: [{ id: 5, inventory_number: 'L-1', latitude, longitude }] }),
+    query: vi
+      .fn()
+      .mockResolvedValue({ rows: [{ id: 5, inventory_number: 'L-1', latitude, longitude, updated_at: new Date(0) }] }),
   };
   inTransaction.mockImplementation(async (_pool: unknown, work: (c: unknown) => unknown) => work(client));
   return client;
@@ -53,8 +50,8 @@ describe('a lamp entered by hand', () => {
     ['null', { latitude: null, longitude: null }],
     ['empty text', { latitude: '', longitude: ' ' }],
     ['a boolean', { latitude: true, longitude: true }],
-    ['a list', { latitude: [48.7], longitude: [21.2] }],
-    ['words', { latitude: 'abc', longitude: 21.2 }],
+    ['a list', { latitude: [48.7135], longitude: [21.196] }],
+    ['words', { latitude: 'abc', longitude: 21.196 }],
   ])('is refused when the coordinates are %s', async (_name, coordinates) => {
     expect(await send(controller.create, { body: { inventory_number: 'L-1', ...coordinates } })).toMatchObject({
       status: 400,
@@ -65,13 +62,14 @@ describe('a lamp entered by hand', () => {
 
   it('accepts coordinates sent as numeric text', async () => {
     expect(
-      await send(controller.create, { body: { inventory_number: 'L-1', latitude: '48.7', longitude: '21.2' } }),
+      await send(controller.create, { body: { inventory_number: 'L-1', latitude: '48.7135', longitude: '21.196' } }),
     ).toMatchObject({ message: 'the database was asked' });
   });
 
   it.each([
-    ['swapped', { latitude: 21.25, longitude: 48.7 }, 'Zemepisná šírka a dĺžka sú zrejme prehodené'],
+    ['swapped', { latitude: 21.19625, longitude: 48.7135 }, 'Zemepisná šírka a dĺžka sú zrejme prehodené'],
     ['zero', { latitude: 0, longitude: 0 }, 'Súradnice sú 0, 0 – poloha chýba'],
+    ['in another city', { latitude: 48.1486, longitude: 17.1077 }, 'Poloha je mimo územia Košice-Myslava'],
     ['off the globe', { latitude: 91, longitude: 21 }, /mimo platného rozsahu/],
   ])('is refused when the position is %s, as in an import', async (_name, coordinates, message) => {
     await expect(createLightPoint({ ...good, ...coordinates })).rejects.toMatchObject({
@@ -96,13 +94,24 @@ describe('a lamp entered by hand', () => {
   });
 
   it('is checked together with the stored half of the position when only one half is edited', async () => {
-    const client = storedLamp('48.7', '48.7');
-    await expect(updateLightPoint(5, { latitude: 21.2 })).rejects.toThrow(/prehodené/);
+    const client = storedLamp('48.7135', '48.7135');
+    await expect(updateLightPoint(5, { latitude: 21.196 })).rejects.toThrow(/prehodené/);
+    expect(client.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not overwritten when somebody else has changed it meanwhile', async () => {
+    const client = storedLamp('48.7135', '21.196');
+    await expect(
+      updateLightPoint(5, { latitude: 48.7136, updated_at: '2020-01-01T00:00:00.000Z' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'LAMP_CHANGED',
+    });
     expect(client.query).toHaveBeenCalledTimes(1);
   });
 
   it('is refused when an edit sends an empty coordinate', async () => {
-    const client = storedLamp('48.7', '21.2');
+    const client = storedLamp('48.7135', '21.196');
     expect(await send(controller.update, { params: { id: '5' }, body: { latitude: null } })).toMatchObject({
       status: 400,
     });
@@ -115,7 +124,6 @@ describe('numbers a database column cannot hold', () => {
     await expect(getStreetLightDetail(id)).rejects.toMatchObject({ status: 400 });
     await expect(updateLightPoint(id, {})).rejects.toMatchObject({ status: 400 });
     await expect(deleteLightPoint(id)).rejects.toMatchObject({ status: 400 });
-    expect(await getLightPointById(id)).toBeNull();
     expect(query).not.toHaveBeenCalled();
   });
 

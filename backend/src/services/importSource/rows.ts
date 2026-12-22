@@ -1,6 +1,5 @@
 import { canonicalizeInventoryNumber } from '../../domain/inventoryIdentity.js';
 import { inventoryNumberProblem, positionProblem } from '../../domain/lampRules.js';
-import { kosiceServiceAreaClassifier } from '../../domain/serviceArea.js';
 import type { ParsedImportRow } from '../streetLightsImport/types.js';
 
 const PLACEHOLDER_NUMBER = 'ID';
@@ -58,14 +57,15 @@ export function buildRow(
     return invalid(raw ? `Neplatná zemepisná dĺžka „${raw.slice(0, 30)}“` : 'Chýba zemepisná dĺžka');
   }
   const position = positionProblem(latitude, longitude);
+  // A list of the whole city can be imported: only the lamps of Myslava are taken from it.
+  if (position?.code === 'outside_area') {
+    return { ...failedRow(rowIndex, position.code, position.message, inventoryNumber), skip: true };
+  }
   if (position) return invalid(position.message);
 
   return {
     rowIndex,
     inventoryNumber,
     payload: { inventory_number: inventoryNumber, latitude, longitude },
-    ...(kosiceServiceAreaClassifier({ latitude, longitude }) === 'outside'
-      ? { warning: 'Poloha je mimo územia Košíc – k takejto lampe sa nedá odoslať hlásenie' }
-      : {}),
   };
 }

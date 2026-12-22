@@ -1,19 +1,16 @@
 {
-  "name": "public-lighting-backend",
+  "name": "myslava-hlasenia-backend",
   "version": "0.1.0",
-  "description": "Backend API for public lighting fault reporting",
+  "description": "API of the reports of residents of Košice-Myslava",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc && node scripts/copy-service-area-assets.mjs && node scripts/copy-db-assets.mjs",
+    "build": "tsc && node scripts/copy-assets.mjs",
     "start": "node dist/index.js",
     "db:migrate": "tsx src/scripts/migrateDatabase.ts",
-    "smoke:compiled-service-area": "node scripts/smoke-compiled-service-area.mjs",
     "dev": "tsx watch src/index.ts",
     "e2e:test-server": "tsx tests/e2e-support/server.ts",
     "e2e:prepare-db": "tsx tests/e2e-support/prepareDatabase.ts",
-    "generate:service-area": "tsx src/scripts/generateKosiceServiceArea.ts",
-    "check:service-area": "tsx src/scripts/generateKosiceServiceArea.ts --check",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "typecheck:tests": "tsc -p tsconfig.test.json"
@@ -25,10 +22,9 @@
     "express": "4.22.3",
     "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.3",
-    "jsts": "2.12.1",
     "multer": "2.5.0",
-    "nodemailer": "^11.1.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
@@ -37,7 +33,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.20.8",
-    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^4.1.12",
     "tsx": "^4.23.16",

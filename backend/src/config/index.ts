@@ -1,14 +1,10 @@
 import dotenv from 'dotenv';
 import { parseTrustedProxyCidrs } from '../security/clientAddress.js';
 import { port, required, secret, type Env } from './env.js';
-import { smtpSettings, type SmtpSettings } from './smtp.js';
 
 dotenv.config();
 
 const DEFAULT_JWT_SECRET = 'dev-only-change-in-production';
-const DEFAULT_AUSEMIO_SUBMIT_URL = 'https://kosice.ausem.io/public_issues';
-/** The literal that must be set, on purpose, before any real report leaves this server. */
-const AUSEMIO_LIVE_CONFIRMATION = 'SEND_REAL_REPORTS';
 
 export interface RuntimeConfig {
   port: number;
@@ -18,10 +14,6 @@ export interface RuntimeConfig {
   trustProxyCidrs: string[];
   jwtSecret: string;
   db: { host: string; port: number; database: string; user: string; password: string };
-  /** `enabled` is only the value before an administrator uses the switch. */
-  emailVerification: { enabled: boolean; smtp?: SmtpSettings };
-  /** `allowed` permits the admin switch to send for real; the switch itself is off by default. */
-  ausemio: { submitUrl: string; allowed: boolean };
 }
 
 /** The address one of the two sites is served on, e.g. https://mapa.example.sk. */
@@ -91,21 +83,6 @@ export function createRuntimeConfig(env: Env): RuntimeConfig {
   const dbPassword = secret(env, 'DB_PASSWORD') || 'postgres';
   if (production) assertProductionEnvironment(env, jwtSecret, dbPassword);
 
-  if (env.EMAIL_VERIFICATION_ENABLED && !['true', 'false'].includes(env.EMAIL_VERIFICATION_ENABLED)) {
-    throw new Error('EMAIL_VERIFICATION_ENABLED must be exactly true or false.');
-  }
-  const emailVerificationEnabled = env.EMAIL_VERIFICATION_ENABLED === 'true';
-  const smtp = smtpSettings(env);
-  if (emailVerificationEnabled) {
-    assertJwtSecret(jwtSecret);
-    if (!smtp) throw new Error('SMTP_HOST is required when email verification is enabled.');
-  }
-
-  const submitUrl = env.AUSEMIO_SUBMIT_URL?.trim() || DEFAULT_AUSEMIO_SUBMIT_URL;
-  if (!/^https:\/\/[^\s/]+(\/\S*)?$/.test(submitUrl)) {
-    throw new Error('AUSEMIO_SUBMIT_URL must be an https URL.');
-  }
-
   return {
     port: port(env, 'PORT', 5000),
     nodeEnv,
@@ -119,12 +96,10 @@ export function createRuntimeConfig(env: Env): RuntimeConfig {
     db: {
       host: env.DB_HOST || 'localhost',
       port: port(env, 'DB_PORT', 5432),
-      database: env.DB_NAME || 'lighting_faults',
+      database: env.DB_NAME || 'myslava',
       user: env.DB_USER || 'postgres',
       password: dbPassword,
     },
-    emailVerification: { enabled: emailVerificationEnabled, smtp },
-    ausemio: { submitUrl, allowed: env.AUSEMIO_LIVE_CONFIRM === AUSEMIO_LIVE_CONFIRMATION },
   };
 }
 

@@ -5,7 +5,6 @@ import { AUTH_COOKIE } from '../../src/config/auth.js';
 import { pool } from '../../src/db/pool.js';
 import {
   seededUsers,
-  seededActivityActors,
   seededInventory,
   seededImportFiles,
   baseUrl,
@@ -104,6 +103,14 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
       body: JSON.stringify({ username: ' ', password: '' }),
     });
     expect(missingCredentials.status).toBe(400);
+    for (const body of ['{"username":1,"password":["x"]}', '{"username":"a\\u0000","password":"b"}', 'null', '{']) {
+      const strange = await fetch(`${baseUrl}/api/admin/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+      expect([400, 401], body).toContain(strange.status);
+    }
     const badCredentials = await fetch(`${baseUrl}/api/admin/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -195,7 +202,7 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
 
     const tieTime = '2099-01-01T00:00:00.000Z';
     const tieActors = [`synthetic-order-${randomUUID()}-a`, `synthetic-order-${randomUUID()}-b`];
-    seededActivityActors.push(...tieActors);
+    seededUsers.push(...tieActors);
     await pool.query(
       `INSERT INTO admin_activity_logs
          (admin_id, action, details, actor_username_snapshot, created_at)
@@ -260,43 +267,11 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
     const createdResponse = await fetch(`${baseUrl}/api/admin/street-lights`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ inventory_number: inventoryNumber, latitude: 48.7164, longitude: 21.2611 }),
+      body: JSON.stringify({ inventory_number: inventoryNumber, latitude: 48.713582, longitude: 21.1963055 }),
     });
     expect(createdResponse.status).toBe(201);
     const created = (await createdResponse.json()) as { data: { id: number; inventory_number: string } };
     expect(created.data.inventory_number).toBe(inventoryNumber);
-    expect((await fetch(`${baseUrl}/api/light-points/${created.data.id}`)).status).toBe(200);
-
-    await pool.query(
-      `INSERT INTO fault_report_history
-         (submitted_at, service_code, fault_type_code, target_kind, light_point_id, target_geom, automatic_notes)
-       SELECT clock_timestamp(), 2, 'Q10', 'light-point', id, geom, ARRAY['Synthetic operator recurrence note.']::text[]
-         FROM light_points WHERE id = $1`,
-      [created.data.id],
-    );
-    const reportHistory = await fetch(`${baseUrl}/api/admin/reports/history?limit=10&offset=0`, { headers });
-    const historyBody = await reportHistory.text();
-    expect(reportHistory.status).toBe(200);
-    expect(historyBody).toContain('Synthetic operator recurrence note.');
-    expect(historyBody).toContain('"light_point_id":' + created.data.id);
-    expect(historyBody).not.toContain('telephone');
-    expect(historyBody).not.toContain('email');
-    expect(historyBody).not.toContain('description');
-    expect((await fetch(`${baseUrl}/api/admin/reports/history?limit=101`, { headers })).status).toBe(400);
-    const overview = await fetch(`${baseUrl}/api/admin/reports/overview`, { headers });
-    expect(overview.status).toBe(200);
-    expect(await overview.json()).toMatchObject({
-      success: true,
-      data: {
-        inventoryTotal: expect.any(Number),
-        reports24h: expect.any(Number),
-        reports7d: expect.any(Number),
-        reports30d: expect.any(Number),
-        recent: expect.arrayContaining([
-          expect.objectContaining({ automatic_notes: ['Synthetic operator recurrence note.'] }),
-        ]),
-      },
-    });
 
     const listed = await fetch(
       `${baseUrl}/api/admin/street-lights?search=${encodeURIComponent(inventoryNumber)}&page=1&limit=5`,
@@ -329,8 +304,6 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
       'report_count',
       'updated_at',
     ]);
-    // Reports of earlier test runs can still reference this id (history has no foreign key), so start clean.
-    await pool.query('DELETE FROM fault_report_history WHERE light_point_id = $1', [created.data.id]);
     const cleanList = (await (
       await fetch(`${baseUrl}/api/admin/street-lights?search=${encodeURIComponent(inventoryNumber)}`, { headers })
     ).json()) as { data: { items: Array<Record<string, unknown>> } };
@@ -339,8 +312,11 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
     // Per-lamp report counts honour the requested period; reports of other lamps are not mixed in.
     const insertReport = (interval: string) =>
       pool.query(
-        `INSERT INTO fault_report_history (submitted_at, service_code, locality, fault_type_code, target_kind, light_point_id, target_geom)
-       VALUES (NOW() - $2::interval, 2, 'test', 'Q', 'light-point', $1, ST_SetSRID(ST_MakePoint(21.25, 48.72), 4326))`,
+        `INSERT INTO reports (kind, category, light_point_id, inventory_number_snapshot, geom, submitted_at, contact_phone,
+                              contact_email, consent_version, consent_at, locale, submission_attempt_id, tracking_token_hash)
+         SELECT 'lamp', 'not_lit', id, inventory_number, geom, NOW() - $2::interval, '+421900000000', 'a@example.test',
+                'v', NOW(), 'sk', gen_random_uuid(), sha256(gen_random_uuid()::text::bytea)
+           FROM light_points WHERE id = $1`,
         [created.data.id, interval],
       );
     await insertReport('2 hours');
@@ -374,10 +350,9 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
         };
         return body.data;
       };
-      await pool.query(
-        "UPDATE fault_report_history SET submitted_at = NOW() - INTERVAL '40 days' WHERE light_point_id = $1",
-        [created.data.id],
-      );
+      await pool.query("UPDATE reports SET submitted_at = NOW() - INTERVAL '40 days' WHERE light_point_id = $1", [
+        created.data.id,
+      ]);
       const quarter = await reported('90d');
       expect(quarter.items.find(({ id }) => id === created.data.id)?.report_count).toBe(2);
       expect(quarter.items.every(({ report_count }) => report_count > 0)).toBe(true);
@@ -394,7 +369,7 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
         (await fetch(`${baseUrl}/api/admin/street-lights?sortBy=last_report&sortOrder=desc`, { headers })).status,
       ).toBe(200);
     } finally {
-      await pool.query('DELETE FROM fault_report_history WHERE light_point_id = $1', [created.data.id]);
+      await pool.query('DELETE FROM reports WHERE light_point_id = $1', [created.data.id]);
     }
     expect((await fetch(`${baseUrl}/api/admin/street-lights?sortBy=lamp_type&sortOrder=asc`, { headers })).status).toBe(
       200,
@@ -407,18 +382,18 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
     const updated = await fetch(`${baseUrl}/api/admin/street-lights/${created.data.id}`, {
       method: 'PUT',
       headers,
-      body: JSON.stringify({ inventoryNumber, latitude: 48.7166, address: 'ignored', status: 'maintenance' }),
+      body: JSON.stringify({ inventoryNumber, latitude: 48.713583, address: 'ignored', status: 'maintenance' }),
     });
     const updatedBody = (await updated.json()) as { success: boolean; data: Record<string, unknown> };
     expect(updatedBody).toMatchObject({
       success: true,
-      data: { inventory_number: inventoryNumber, latitude: '48.7166' },
+      data: { inventory_number: inventoryNumber, latitude: '48.713583' },
     });
     expect(updatedBody.data).not.toHaveProperty('address');
     expect(updatedBody.data).not.toHaveProperty('status');
 
     // A number already in the inventory is the operator's mistake, not a server failure.
-    const taken = { inventory_number: inventoryNumber, latitude: 48.71, longitude: 21.26 };
+    const taken = { inventory_number: inventoryNumber, latitude: 48.71355, longitude: 21.1963 };
     const duplicate = await fetch(`${baseUrl}/api/admin/street-lights`, {
       method: 'POST',
       headers,
@@ -457,7 +432,7 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
     const aliasCreated = await fetch(`${baseUrl}/api/admin/street-lights`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ inventoryNumber: camelCaseInventory, latitude: 48.7165, longitude: 21.2612 }),
+      body: JSON.stringify({ inventoryNumber: camelCaseInventory, latitude: 48.7135825, longitude: 21.196306 }),
     });
     expect(aliasCreated.status).toBe(201);
     expect(await aliasCreated.json()).toMatchObject({ success: true, data: { inventory_number: camelCaseInventory } });
@@ -472,11 +447,11 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
           JSON.stringify([
             {
               inventory_number: `IMPORT-${randomUUID()}`,
-              latitude: 48.718,
-              longitude: 21.263,
+              latitude: 48.71359,
+              longitude: 21.196315,
               address: 'extra columns are ignored',
             },
-            { inventory_number: '', latitude: 48.719, longitude: 21.264 },
+            { inventory_number: '', latitude: 48.713595, longitude: 21.19632 },
           ]),
         ],
         { type: 'application/json' },
@@ -600,7 +575,6 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
       { success: true, data: { limit: 3, offset: 0 } },
     );
     expect((await fetch(`${baseUrl}/api/admin/logs/imports?limit=0`, { headers })).status).toBe(400);
-    expect((await fetch(`${baseUrl}/api/admin/logs/integration`, { headers })).status).toBe(200);
 
     expect(
       (await fetch(`${baseUrl}/api/admin/street-lights/${created.data.id}`, { method: 'DELETE', headers })).status,

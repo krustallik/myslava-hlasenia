@@ -42,7 +42,7 @@ async function prepare(): Promise<void> {
   );
   await applicationPool.query(
     `INSERT INTO light_points (inventory_number, geom)
-     VALUES ('E2E-SEED-1', ST_SetSRID(ST_MakePoint(21.2611, 48.7164), 4326))`,
+     VALUES ('E2E-SEED-1', ST_SetSRID(ST_MakePoint(21.1963055, 48.713582), 4326))`,
   );
   console.log(`The E2E database ${databaseName} is ready.`);
 }

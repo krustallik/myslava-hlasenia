@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import bcrypt from 'bcrypt';
@@ -8,9 +7,6 @@ import { createFirstAdminPool } from '../../src/db/firstAdminPool.js';
 import { createMigrationPool } from '../../src/db/migrationPool.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { createFirstAdmin, resetFirstAdminPassword } from '../../src/services/firstAdmin.service.js';
-import { EmailVerificationCrypto } from '../../src/services/emailVerification/emailVerificationCrypto.js';
-import { PostgresEmailVerificationStore } from '../../src/services/emailVerification/emailVerificationStore.js';
-import { PostgresFaultHistoryStore } from '../../src/services/faultHistory/faultHistoryStore.js';
 import {
   createAdminPool,
   grantSql,
@@ -19,6 +15,8 @@ import {
   reservedRoleNames,
   syntheticRolePasswords,
 } from '../support/applicationRoles.js';
+import { phonePhoto, reportFields } from '../support/reportForm.js';
+import { readReportInput } from '../../src/domain/reportInput.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 const { Pool } = pg;
@@ -91,7 +89,6 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     }
 
     const admin = createAdminPool(databaseName);
-    await admin.query('CREATE EXTENSION IF NOT EXISTS pgcrypto');
     await admin.query('CREATE EXTENSION IF NOT EXISTS postgis');
     await admin.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
     await admin.query(`GRANT CONNECT ON DATABASE ${databaseName} TO lighting_migrator`);
@@ -155,18 +152,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
 
   it('runs canonical migrations and proves the three roles have distinct, restricted PostgreSQL identities', async () => {
     const ledger = await pools!.runtime.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
-    expect(ledger.rows.map((row) => row.version)).toEqual([
-      '0001',
-      '0002',
-      '0003',
-      '0004',
-      '0005',
-      '0006',
-      '0007',
-      '0008',
-      '0009',
-      '0010',
-    ]);
+    expect(ledger.rows.map((row) => row.version)).toEqual(['0001']);
 
     const roleIdentities = await Promise.all([
       pools!.migration.query<{ current_user: string }>('SELECT current_user'),
@@ -179,73 +165,15 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       'lighting_bootstrap',
     ]);
 
-    const localHistory = await pools!.runtime.query<{ id: string }>(
-      `INSERT INTO public.fault_report_history (submitted_at, service_code, locality, target_kind)
-       VALUES (clock_timestamp(), 2, 'Spam', 'manual') RETURNING id::text`,
-    );
-    expect(
-      (
-        await pools!.runtime.query('SELECT id FROM public.fault_report_history WHERE id = $1', [
-          localHistory.rows[0]!.id,
-        ])
-      ).rows,
-    ).toHaveLength(1);
-    await expect(
-      pools!.runtime.query('DELETE FROM public.fault_report_history WHERE id = $1', [localHistory.rows[0]!.id]),
-    ).rejects.toMatchObject({ code: '42501' });
-
-    // Forwarding attempts must show up in the admin log, and the runtime may not rewrite them.
-    await pools!.runtime.query(
-      "INSERT INTO public.integration_logs (integration_type, status) VALUES ('ausemio-live', 'failed')",
-    );
-    await expect(pools!.runtime.query('DELETE FROM public.integration_logs')).rejects.toMatchObject({ code: '42501' });
-
-    const attemptId = randomUUID();
-    const receipt = await pools!.runtime.query<{ attempt_id: string }>(
-      `WITH expiry AS (SELECT clock_timestamp() - interval '1 second' AS at)
-       INSERT INTO public.report_submission_attempts (attempt_id, history_id, created_at, expires_at)
-       SELECT $1, $2, expiry.at - interval '30 days', expiry.at FROM expiry
-       RETURNING attempt_id::text`,
-      [attemptId, localHistory.rows[0]!.id],
-    );
-    expect(receipt.rows).toEqual([{ attempt_id: attemptId }]);
-    expect(
-      (
-        await pools!.runtime.query('SELECT attempt_id FROM public.report_submission_attempts WHERE attempt_id = $1', [
-          attemptId,
-        ])
-      ).rows,
-    ).toHaveLength(1);
-    await expect(
-      pools!.runtime.query(
-        'UPDATE public.report_submission_attempts SET created_at = created_at WHERE attempt_id = $1',
-        [attemptId],
-      ),
-    ).rejects.toMatchObject({ code: '42501' });
-    expect(await new PostgresFaultHistoryStore(pools!.runtime).cleanupExpiredSubmissionAttempts(1)).toBe(1);
-    expect(
-      (
-        await pools!.runtime.query('SELECT attempt_id FROM public.report_submission_attempts WHERE attempt_id = $1', [
-          attemptId,
-        ])
-      ).rows,
-    ).toHaveLength(0);
-
-    // The whole forwarding path has to work without the right to change or delete history.
-    const lamp = await pools!.runtime.query<{ id: number }>(
-      `INSERT INTO public.light_points (inventory_number, geom)
-       VALUES ('RUNTIME-DELIVERY', ST_SetSRID(ST_MakePoint(21.2611, 48.7164), 4326)) RETURNING id`,
-    );
-    const runtimeStore = new PostgresFaultHistoryStore(pools!.runtime, () => 'inside');
-    const forwarded = { submissionAttemptId: randomUUID(), lightPointId: lamp.rows[0]!.id };
-    expect(await runtimeStore.recordSubmission(forwarded, undefined, async () => 'refused')).toMatchObject({
-      undelivered: true,
-    });
-    expect(await runtimeStore.recordSubmission(forwarded, undefined, async () => 'unknown')).toMatchObject({
-      delivery: 'unconfirmed',
-    });
-    await runtimeStore.recordInterruptedDeliveries();
-    await pools!.runtime.query('DELETE FROM public.light_points WHERE id = $1', [lamp.rows[0]!.id]);
+    // The history of a report can only grow, and a stored photograph cannot be exchanged for another.
+    for (const statement of [
+      "UPDATE report_events SET action = 'submitted' WHERE false",
+      'DELETE FROM report_events WHERE false',
+      "UPDATE report_photos SET image = '\\x00' WHERE false",
+      'TRUNCATE reports CASCADE',
+    ]) {
+      await expect(pools!.runtime.query(statement), statement).rejects.toMatchObject({ code: '42501' });
+    }
 
     await expect(pools!.runtime.query('CREATE TABLE public.runtime_must_not_ddl (id integer)')).rejects.toMatchObject({
       code: '42501',
@@ -266,6 +194,8 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     }
     for (const statement of [
       'SELECT * FROM light_points',
+      'SELECT * FROM reports',
+      'SELECT * FROM report_photos',
       'SELECT password_hash FROM admins',
       'SELECT token_hash FROM admin_refresh_sessions',
       'DELETE FROM admins WHERE false',
@@ -399,23 +329,17 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       const state = await pools!.admin.query<{
         bootstrap_login: boolean;
         runtime_login: boolean;
-        runtime_can_read_history: boolean;
-        runtime_can_insert_attempts: boolean;
-        runtime_can_delete_attempts: boolean;
+        runtime_can_delete_reports: boolean;
       }>(
         `SELECT (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'lighting_bootstrap') AS bootstrap_login,
                 (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'lighting_runtime') AS runtime_login,
-                has_table_privilege('lighting_runtime', 'public.fault_report_history', 'SELECT') AS runtime_can_read_history,
-                has_table_privilege('lighting_runtime', 'public.report_submission_attempts', 'INSERT') AS runtime_can_insert_attempts,
-                has_table_privilege('lighting_runtime', 'public.report_submission_attempts', 'DELETE') AS runtime_can_delete_attempts`,
+                has_table_privilege('lighting_runtime', 'public.reports', 'DELETE') AS runtime_can_delete_reports`,
       );
       expect(state.rows).toEqual([
         {
           bootstrap_login: false,
           runtime_login: true,
-          runtime_can_read_history: true,
-          runtime_can_insert_attempts: true,
-          runtime_can_delete_attempts: true,
+          runtime_can_delete_reports: true,
         },
       ]);
 
@@ -487,15 +411,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
 
   it('supports representative inventory, import, audit, and export operations as lighting_runtime', async () => {
     expect(firstAdminId).toBeDefined();
-    const envKeys = [
-      'NODE_ENV',
-      'DB_HOST',
-      'DB_PORT',
-      'DB_NAME',
-      'DB_USER',
-      'DB_PASSWORD',
-      'EMAIL_VERIFICATION_ENABLED',
-    ] as const;
+    const envKeys = ['NODE_ENV', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'] as const;
     const previousEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
     process.env.NODE_ENV = 'test';
     process.env.DB_HOST = required('DB_HOST');
@@ -503,13 +419,25 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     process.env.DB_NAME = pools!.databaseName;
     process.env.DB_USER = 'lighting_runtime';
     process.env.DB_PASSWORD = syntheticRolePasswords.runtime;
-    delete process.env.EMAIL_VERIFICATION_ENABLED;
     vi.resetModules();
 
     let workerStarted = false;
     let runtimePool: pg.Pool | undefined;
     try {
-      const [{ pool }, inventory, adminInventory, imports, worker, exports, activity, accounts] = await Promise.all([
+      const [
+        { pool },
+        inventory,
+        adminInventory,
+        imports,
+        worker,
+        exports,
+        activity,
+        accounts,
+        submitting,
+        reports,
+        changes,
+        personalData,
+      ] = await Promise.all([
         import('../../src/db/pool.js'),
         import('../../src/services/lightPoints.service.js'),
         import('../../src/services/adminStreetLights.service.js'),
@@ -518,29 +446,29 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         import('../../src/services/streetLightsExport.service.js'),
         import('../../src/services/adminActivity.service.js'),
         import('../../src/services/adminAccount.service.js'),
+        import('../../src/services/reports/submitReport.js'),
+        import('../../src/services/reports/adminReports.js'),
+        import('../../src/services/reports/changeReport.js'),
+        import('../../src/services/reports/personalData.js'),
       ]);
       runtimePool = pool;
       const inventoryNumber = `PF-RUNTIME-${process.pid}-${Date.now()}`;
       const point = await inventory.createLightPoint(
         {
           inventory_number: inventoryNumber,
-          latitude: 48.7164,
-          longitude: 21.2611,
+          latitude: 48.713582,
+          longitude: 21.1963055,
         },
         firstAdminId!,
         'synthetic.runtime',
       );
-      expect((await inventory.getLightPointById(point.id))?.inventory_number).toBe(inventoryNumber);
-      expect(
-        (await inventory.getLightPointsInViewport([21.2, 48.6, 21.4, 48.8])).some((row) => row.id === point.id),
-      ).toBe(true);
       const updated = await inventory.updateLightPoint(
         point.id,
-        { latitude: 48.7165 },
+        { latitude: 48.7135825 },
         firstAdminId!,
         'synthetic.runtime',
       );
-      expect(Number(updated.latitude)).toBe(48.7165);
+      expect(Number(updated.latitude)).toBe(48.7135825);
       expect((await adminInventory.listStreetLights({ search: inventoryNumber })).items[0]?.id).toBe(point.id);
 
       await activity.logAdminActivity(firstAdminId!, 'production_foundation_runtime_probe', 'light_point', point.id, {
@@ -587,8 +515,8 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
           JSON.stringify([
             {
               inventory_number: importNumber,
-              latitude: 48.717,
-              longitude: 21.262,
+              latitude: 48.713585,
+              longitude: 21.19631,
               address: 'Synthetic imported address',
             },
           ]),
@@ -644,54 +572,26 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       expect(responseHeaders.get('Content-Type')).toMatch('application/json');
       expect(exportBody.items.map((row) => row.inventory_number)).toEqual([inventoryNumber, importNumber]);
 
-      const verificationCrypto = new EmailVerificationCrypto('synthetic-production-foundation-email-verification-key');
-      const verificationEmail = 'runtime-email-verification@example.test';
-      const verificationIntentId = verificationCrypto.createIntentId();
-      const verificationCode = verificationCrypto.createCode();
-      const verificationEmailDigest = verificationCrypto.emailDigest(verificationEmail);
-      const verificationIpDigest = verificationCrypto.ipDigest('127.0.0.1');
-      const verificationStore = new PostgresEmailVerificationStore(runtimePool);
-      expect(
-        await verificationStore.createChallenge({
-          intentId: verificationIntentId,
-          emailDigest: verificationEmailDigest,
-          otpDigest: verificationCrypto.otpDigest(verificationIntentId, verificationEmailDigest, verificationCode),
-          ipDigest: verificationIpDigest,
-        }),
-      ).toBe('created');
-      const verificationToken = verificationCrypto.createVerificationToken();
-      expect(
-        await verificationStore.verifyChallenge({
-          intentId: verificationIntentId,
-          emailDigest: verificationEmailDigest,
-          ipDigest: verificationIpDigest,
-          otpDigest: verificationCrypto.otpDigest(verificationIntentId, verificationEmailDigest, verificationCode),
-          verificationTokenDigest: verificationCrypto.verificationTokenDigest(
-            verificationIntentId,
-            verificationEmailDigest,
-            verificationToken,
-          ),
-        }),
-      ).toMatchObject({ status: 'verified' });
-      const verificationTokenDigest = verificationCrypto.verificationTokenDigest(
-        verificationIntentId,
-        verificationEmailDigest,
-        verificationToken,
+      // The whole life of a report, with only the rights the running server has.
+      const { number } = await submitting.submitReport(
+        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) })),
+        [await phonePhoto(200, 100)],
       );
-      expect(
-        await verificationStore.consumeVerification(
-          verificationIntentId,
-          verificationEmailDigest,
-          verificationTokenDigest,
-        ),
-      ).toBe(true);
-      expect(
-        await verificationStore.consumeVerification(
-          verificationIntentId,
-          verificationEmailDigest,
-          verificationTokenDigest,
-        ),
-      ).toBe(false);
+      const report = await reports.getReport(number);
+      await changes.changeReport(
+        number,
+        { version: report.version, status: 'resolved', publicNote: 'Opravené' },
+        actor,
+      );
+      await changes.publishPhoto(number, report.photos[0].id, true, actor);
+      await pool.query("UPDATE reports SET closed_at = NOW() - INTERVAL '31 days' WHERE id = $1", [number]);
+      expect(await personalData.applyRetention(30)).toBe(1);
+      expect(await reports.getReport(number)).toMatchObject({
+        contactEmail: null,
+        description: null,
+        photos: [{ isPublic: true }],
+      });
+      await changes.deleteReport(number, actor);
 
       const runtimeIdentity = await runtimePool.query<{ current_user: string }>('SELECT current_user');
       expect(runtimeIdentity.rows[0]?.current_user).toBe('lighting_runtime');

@@ -4,7 +4,7 @@ export function assertDisposableDatabase(env: NodeJS.ProcessEnv): void {
     env.NODE_ENV !== 'test' ||
     env.E2E_ALLOW_DB_RESET !== 'true' ||
     env.DB_HOST !== '127.0.0.1' ||
-    env.DB_NAME !== 'lighting_e2e_test' ||
+    env.DB_NAME !== 'myslava_e2e_test' ||
     !env.DB_USER ||
     !env.DB_PASSWORD
   ) {

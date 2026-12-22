@@ -12,7 +12,7 @@ const baseConfig = {
   port: Number(process.env.DB_PORT || 5432),
   user: process.env.DB_USER || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
-  database: process.env.DB_NAME || 'lighting_faults',
+  database: process.env.DB_NAME || 'myslava',
 };
 const createdDatabases = new Set<string>();
 const maintenancePool = new pg.Pool(baseConfig);
@@ -74,20 +74,9 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
       await installTrigramExtension(pool);
       await runMigrations(pool);
       const firstLedger = await pool.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
-      expect(firstLedger.rows.map((row) => row.version)).toEqual([
-        '0001',
-        '0002',
-        '0003',
-        '0004',
-        '0005',
-        '0006',
-        '0007',
-        '0008',
-        '0009',
-        '0010',
-      ]);
+      expect(firstLedger.rows.map((row) => row.version)).toEqual(['0001']);
       const sourceMigration = fs.readFileSync(
-        path.resolve(process.cwd(), 'src/db/migrations/0001_initial_schema.sql'),
+        path.resolve(process.cwd(), 'src/db/migrations/0001_initial.sql'),
         'utf8',
       );
       expect(firstLedger.rows[0].checksum).toBe(migrationChecksum(sourceMigration));
@@ -97,14 +86,11 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
 
       const { rows: indexRows } = await pool.query<{ indexname: string }>(
         `SELECT indexname FROM pg_indexes WHERE schemaname='public'
-          AND indexname IN ('light_points_geom_gist_idx', 'light_points_inventory_number_trgm_idx',
-                            'light_points_external_id_trgm_idx', 'light_points_address_trgm_idx',
-                            'light_points_district_trgm_idx', 'light_points_lamp_type_trgm_idx',
-                            'idx_light_points_status')`,
+          AND indexname LIKE 'light_points_%_idx'`,
       );
-      // Migration 0008 drops the indexes that depended on the removed lamp columns.
       expect(indexRows.map((row) => row.indexname).sort()).toEqual([
         'light_points_geom_gist_idx',
+        'light_points_inventory_number_c_idx',
         'light_points_inventory_number_trgm_idx',
       ]);
       const { rows: lampColumns } = await pool.query<{ column_name: string }>(
@@ -117,11 +103,6 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
         'inventory_number',
         'updated_at',
       ]);
-      const { rows: localityColumn } = await pool.query<{ is_nullable: string }>(
-        `SELECT is_nullable FROM information_schema.columns
-          WHERE table_name='fault_report_history' AND column_name='locality'`,
-      );
-      expect(localityColumn[0].is_nullable).toBe('YES');
 
       await pool.query(
         `INSERT INTO light_points(inventory_number, geom)
@@ -179,47 +160,6 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
     }
   });
 
-  it('fails closed at migration 0006 until the DBA preinstalls pg_trgm, then retries safely', async () => {
-    const { pool } = await createDatabase();
-    try {
-      await expect(runMigrations(pool)).rejects.toThrow(/migration 0006_inventory_search_trgm\.sql failed/i);
-      const beforeRetry = await pool.query<{ version: string }>(
-        'SELECT version FROM schema_migrations ORDER BY version',
-      );
-      expect(beforeRetry.rows.map((row) => row.version)).toEqual(['0001', '0002', '0003', '0004', '0005']);
-      const absentIndexes = await pool.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM pg_indexes WHERE schemaname='public'
-          AND indexname LIKE 'light_points_%_trgm_idx'`,
-      );
-      expect(absentIndexes.rows[0].count).toBe('0');
-
-      await installTrigramExtension(pool);
-      await runMigrations(pool);
-      const afterRetry = await pool.query<{ version: string }>(
-        'SELECT version FROM schema_migrations ORDER BY version',
-      );
-      expect(afterRetry.rows.map((row) => row.version)).toEqual([
-        '0001',
-        '0002',
-        '0003',
-        '0004',
-        '0005',
-        '0006',
-        '0007',
-        '0008',
-        '0009',
-        '0010',
-      ]);
-      const indexes = await pool.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM pg_indexes WHERE schemaname='public'
-          AND indexname LIKE 'light_points_%_trgm_idx'`,
-      );
-      expect(indexes.rows[0].count).toBe('1');
-    } finally {
-      await pool.end();
-    }
-  });
-
   it('refuses a database that has tables of another application', async () => {
     const { pool } = await createDatabase();
     try {
@@ -241,18 +181,7 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
       await installTrigramExtension(pool);
       await Promise.all([runMigrations(pool), runMigrations(second)]);
       const before = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
-      expect(before.rows.map((row) => row.version)).toEqual([
-        '0001',
-        '0002',
-        '0003',
-        '0004',
-        '0005',
-        '0006',
-        '0007',
-        '0008',
-        '0009',
-        '0010',
-      ]);
+      expect(before.rows.map((row) => row.version)).toEqual(['0001']);
       await pool.query("UPDATE schema_migrations SET checksum=repeat('0',64) WHERE version='0001'");
       await expect(runMigrations(pool)).rejects.toThrow(/checksum\/name mismatch/i);
       const after = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
@@ -263,39 +192,47 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
     }
   });
 
-  it('rolls back a failed transactional migration and leaves startup state fail-closed', async () => {
+  it('keeps the rules of reports even when the application is mistaken', async () => {
     const { pool } = await createDatabase();
     try {
-      const baseline = fs.readFileSync(
-        path.resolve(process.cwd(), 'src/db/migrations/0001_initial_schema.sql'),
-        'utf8',
+      await installTrigramExtension(pool);
+      await runMigrations(pool);
+      const insert = (columns: Record<string, string> = {}) => {
+        const values: Record<string, string> = {
+          kind: "'disorder'",
+          category: "'dump'",
+          geom: 'ST_SetSRID(ST_MakePoint(21.2, 48.71), 4326)',
+          contact_email: "'a@example.test'",
+          contact_phone: "'+421900000000'",
+          consent_version: "'v'",
+          consent_at: 'NOW()',
+          locale: "'sk'",
+          submission_attempt_id: 'gen_random_uuid()',
+          tracking_token_hash: 'sha256(gen_random_uuid()::text::bytea)',
+          ...columns,
+        };
+        return pool.query(
+          `INSERT INTO reports (${Object.keys(values).join(', ')}) VALUES (${Object.values(values).join(', ')}) RETURNING id`,
+        );
+      };
+      const { rows } = await insert();
+      for (const wrong of [
+        { kind: "'weather'" },
+        { status: "'lost'" },
+        { status: "'resolved'" },
+        { closed_at: 'NOW()' },
+        { contact_email: 'NULL' },
+        { personal_data_removed_at: 'NOW()' },
+        { tracking_token_hash: "'\\x00'" },
+      ] as Array<Record<string, string>>) {
+        await expect(insert(wrong), JSON.stringify(wrong)).rejects.toMatchObject({ code: '23514' });
+      }
+      await pool.query(
+        `INSERT INTO report_photos (report_id, position, width, height, image, thumbnail) VALUES ($1, 1, 1, 1, '\x01', '\x01')`,
+        [rows[0].id],
       );
-      await pool.query(baseline);
-      await pool.query(`CREATE TABLE schema_migrations (
-        version TEXT PRIMARY KEY, name TEXT NOT NULL, checksum CHAR(64) NOT NULL,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`);
-      const checksum = migrationChecksum(baseline);
-      await pool.query('INSERT INTO schema_migrations(version, name, checksum) VALUES ($1, $2, $3)', [
-        '0001',
-        'initial_schema',
-        checksum,
-      ]);
-      await pool.query('CREATE INDEX light_points_geom_gist_idx ON admins(id)');
-
-      await expect(runMigrations(pool)).rejects.toThrow(/HTTP startup is blocked/i);
-      const { rows: targetColumns } = await pool.query<{ column_name: string }>(
-        `SELECT column_name FROM information_schema.columns WHERE table_name='light_points' AND column_name IN ('inventory_number','geom')`,
-      );
-      expect(targetColumns).toHaveLength(0);
-      const { rows: ledger } = await pool.query<{ version: string }>(
-        'SELECT version FROM schema_migrations ORDER BY version',
-      );
-      expect(ledger).toEqual([{ version: '0001' }]);
-      const { rows: extension } = await pool.query<{ extension: string | null }>(
-        `SELECT (SELECT extname FROM pg_extension WHERE extname='postgis') AS extension`,
-      );
-      expect(extension[0].extension).toBeNull();
+      await pool.query('DELETE FROM reports');
+      expect((await pool.query('SELECT 1 FROM report_photos')).rows).toEqual([]);
     } finally {
       await pool.end();
     }

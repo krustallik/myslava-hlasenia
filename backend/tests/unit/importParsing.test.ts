@@ -14,7 +14,7 @@ describe('import source parser', () => {
   it('reads only id and coordinates; extra legacy columns are ignored, not errors', () => {
     const rows = parseImportSource(
       Buffer.from(
-        'inventory_number,latitude,longitude,address,external_id,district,lamp_type,status\r\n" LP-1 ",48.1,17.1,"Main, ""East""\r\nSecond",EXT-9,D1,LED,broken',
+        'inventory_number,latitude,longitude,address,external_id,district,lamp_type,status\r\n" LP-1 ",48.7105,21.1955,"Main, ""East""\r\nSecond",EXT-9,D1,LED,broken',
       ),
       'text/csv',
       'points.csv',
@@ -22,12 +22,12 @@ describe('import source parser', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ rowIndex: 1, inventoryNumber: 'LP-1' });
     expect(rows[0].errorCode).toBeUndefined();
-    expect(rows[0].payload).toEqual({ inventory_number: 'LP-1', latitude: 48.1, longitude: 17.1 });
+    expect(rows[0].payload).toEqual({ inventory_number: 'LP-1', latitude: 48.7105, longitude: 21.1955 });
   });
 
   it('keeps a text pole id with a comma and spaces intact', () => {
     const rows = parseImportSource(
-      Buffer.from('inventory_number,latitude,longitude\n"SOL 001, Aténska",48.758672,21.262478\n'),
+      Buffer.from('inventory_number,latitude,longitude\n"SOL 001, Aténska",48.71379336,21.19631239\n'),
       'text/csv',
       'points.csv',
     );
@@ -37,7 +37,7 @@ describe('import source parser', () => {
 
   it('keeps malformed source records as row failures instead of filtering them out', () => {
     const rows = parseImportSource(
-      Buffer.from('inventory_number,latitude,longitude\nLP-1,48.1,17.1\n,48.2,17.2\nLP-3,not-lat,17.3'),
+      Buffer.from('inventory_number,latitude,longitude\nLP-1,48.7105,21.1955\n,48.711,21.196\nLP-3,not-lat,21.1965'),
       'text/csv',
       'points.csv',
     );
@@ -49,7 +49,7 @@ describe('import source parser', () => {
   it('retains single-field hash records as malformed rows and preserves later source row numbers', () => {
     const rows = parseImportSource(
       Buffer.from(
-        'inventory_number,latitude,longitude\n#something\n"#ordinary-value",48.2,17.2\nLP-AFTER-HASH,48.3,17.3',
+        'inventory_number,latitude,longitude\n#something\n"#ordinary-value",48.711,21.196\nLP-AFTER-HASH,48.7115,21.1965',
       ),
       'text/csv',
       'hash-records.csv',
@@ -70,14 +70,21 @@ describe('import source parser', () => {
     const rows = parseImportSource(
       Buffer.from(
         JSON.stringify([
-          { inventory_number: 'LP-2', external_id: 'EXT-2', lat: 48.2, lon: 17.2, lampType: 'LED', status: 'nonsense' },
-          { external_id: 'EXT-ONLY', lat: 48.3, lon: 17.3 },
+          {
+            inventory_number: 'LP-2',
+            external_id: 'EXT-2',
+            lat: 48.711,
+            lon: 21.196,
+            lampType: 'LED',
+            status: 'nonsense',
+          },
+          { external_id: 'EXT-ONLY', lat: 48.7115, lon: 21.1965 },
         ]),
       ),
       'application/json',
       'points.json',
     );
-    expect(rows[0].payload).toEqual({ inventory_number: 'LP-2', latitude: 48.2, longitude: 17.2 });
+    expect(rows[0].payload).toEqual({ inventory_number: 'LP-2', latitude: 48.711, longitude: 21.196 });
     expect(rows[1]).toMatchObject({ errorCode: 'missing_inventory_number' });
   });
 
@@ -89,7 +96,7 @@ describe('import source parser', () => {
           features: [
             {
               type: 'Feature',
-              geometry: { type: 'Point', coordinates: [17.3, 48.3] },
+              geometry: { type: 'Point', coordinates: [21.1965, 48.7115] },
               properties: { inventoryNumber: 'LP-3', external_id: 'LEGACY-3', address: '' },
             },
           ],
@@ -98,22 +105,22 @@ describe('import source parser', () => {
       'application/geo+json',
       'points.geojson',
     );
-    expect(rows[0].payload).toEqual({ inventory_number: 'LP-3', latitude: 48.3, longitude: 17.3 });
+    expect(rows[0].payload).toEqual({ inventory_number: 'LP-3', latitude: 48.7115, longitude: 21.1965 });
   });
   describe('GISPLAN export', () => {
     const header = 'ogc_fid_01;cislo___04;popis___08;stav_ti_34;LAT;LON';
     const gisplan = (...rows: string[]) => Buffer.from(`\uFEFF${[header, ...rows].join('\r\n')}\r\n`, 'utf8');
 
     it('is recognised by its header and read with semicolons, decimal commas and no extra columns', () => {
-      const rows = parseImportSource(gisplan('1;20557;stĺp;1;48,7431;21,2678'), 'text/csv', 'pasport.csv');
+      const rows = parseImportSource(gisplan('1;20557;stĺp;1;48,7137155;21,196339'), 'text/csv', 'pasport.csv');
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ rowIndex: 1, inventoryNumber: '20557' });
-      expect(rows[0].payload).toEqual({ inventory_number: '20557', latitude: 48.7431, longitude: 21.2678 });
+      expect(rows[0].payload).toEqual({ inventory_number: '20557', latitude: 48.7137155, longitude: 21.196339 });
     });
 
     it('skips placeholder ids and explains bad coordinates in Slovak', () => {
       const rows = parseImportSource(
-        gisplan('1;ID;x;0;48,7;21,2', '2;20558;x;0;abc;21,2', '3;20559;x;0;48,8;21,3'),
+        gisplan('1;ID;x;0;48,7135;21,196', '2;20558;x;0;abc;21,196', '3;20559;x;0;48,714;21,1965'),
         'text/csv',
         'pasport.csv',
       );
@@ -121,11 +128,15 @@ describe('import source parser', () => {
       expect(rows[0].message).toMatch(/Zástupné/);
       expect(rows[0].skip).toBe(true);
       expect(rows[1].message).toBe('Neplatná zemepisná šírka „abc“');
-      expect(rows[2].payload).toEqual({ inventory_number: '20559', latitude: 48.8, longitude: 21.3 });
+      expect(rows[2].payload).toEqual({ inventory_number: '20559', latitude: 48.714, longitude: 21.1965 });
     });
 
     it('keeps repeated ids so the preview can classify them', () => {
-      const rows = parseImportSource(gisplan('1;20557;x;0;48,7;21,2', '2;20557;x;0;48,7;21,2'), 'text/csv', 'p.csv');
+      const rows = parseImportSource(
+        gisplan('1;20557;x;0;48,7135;21,196', '2;20557;x;0;48,7135;21,196'),
+        'text/csv',
+        'p.csv',
+      );
       expect(rows.map((row) => row.inventoryNumber)).toEqual(['20557', '20557']);
     });
   });

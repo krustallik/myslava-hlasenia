@@ -9,7 +9,7 @@ import { parseRecordId } from '../utils/requestNumbers.js';
 
 const LIGHT_POINT_COLUMNS = `
   id, inventory_number,
-  ST_Y(geom)::text AS latitude, ST_X(geom)::text AS longitude
+  ST_Y(geom)::text AS latitude, ST_X(geom)::text AS longitude, updated_at
 `;
 
 function normalizeIdentity(value: unknown): string {
@@ -66,38 +66,6 @@ async function insertAudit(
   );
 }
 
-export async function getAllLightPoints(): Promise<LightPointRow[]> {
-  const { rows } = await pool.query<LightPointRow>(`SELECT ${LIGHT_POINT_COLUMNS} FROM light_points ORDER BY id`);
-  return rows;
-}
-
-export async function getLightPointsInViewport(bbox: readonly number[]): Promise<LightPointRow[]> {
-  if (bbox.length !== 4 || bbox.some((value) => !Number.isFinite(value))) {
-    throw new AppError(400, 'Invalid viewport bounds');
-  }
-  const [west, south, east, north] = bbox;
-  if (west < -180 || east > 180 || south < -90 || north > 90 || west >= east || south >= north) {
-    throw new AppError(400, 'Invalid viewport bounds');
-  }
-  const { rows } = await pool.query<LightPointRow>(
-    `SELECT ${LIGHT_POINT_COLUMNS}
-       FROM light_points
-      WHERE ST_Intersects(geom, ST_MakeEnvelope($1, $2, $3, $4, 4326))
-      ORDER BY inventory_number COLLATE "C", id`,
-    [west, south, east, north],
-  );
-  return rows;
-}
-
-export async function getLightPointById(id: string | number): Promise<LightPointRow | null> {
-  const numericId = parseRecordId(id);
-  if (numericId === null) return null;
-  const { rows } = await pool.query<LightPointRow>(`SELECT ${LIGHT_POINT_COLUMNS} FROM light_points WHERE id = $1`, [
-    numericId,
-  ]);
-  return rows[0] ?? null;
-}
-
 export async function createLightPoint(
   input: CreateLightPointInput,
   actorAdminId: number | null = null,
@@ -143,6 +111,12 @@ export async function updateLightPoint(
     );
     const existing = found[0];
     if (!existing) throw new AppError(404, 'Svetelný bod sa nenašiel');
+    // The form shows the lamp as it was when the page opened; somebody else may have changed it since.
+    if (input.updated_at !== undefined && new Date(input.updated_at).getTime() !== existing.updated_at.getTime()) {
+      throw new AppError(409, 'Svetelný bod medzitým zmenil niekto iný. Načítajte stránku znova a zmenu zopakujte.', {
+        code: 'LAMP_CHANGED',
+      });
+    }
     const next: LightPointRow = {
       ...existing,
       inventory_number:

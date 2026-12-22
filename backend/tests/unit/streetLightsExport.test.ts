@@ -14,8 +14,8 @@ import { parseImportSource } from '../support/streetLightsImport.js';
 
 let server: ReturnType<typeof createServer> | undefined;
 let baseUrl = '';
-const row = { inventory_number: 'LP-2', longitude: 17.1, latitude: 48.1 };
-const textIdRow = { inventory_number: 'SOL 001, Aténska', longitude: 21.262478, latitude: 48.758672 };
+const row = { inventory_number: 'LP-2', longitude: 21.1955, latitude: 48.7105 };
+const textIdRow = { inventory_number: 'SOL 001, Aténska', longitude: 21.19631239, latitude: 48.71379336 };
 
 async function start(format: string): Promise<string> {
   server = createServer((_req, res) => {
@@ -55,7 +55,9 @@ describe('streamed street-light export', () => {
     const result = await fetchExport('csv');
     expect(result.contentType).toContain('text/csv');
     expect(result.body).toBe(
-      'inventory_number,latitude,longitude\r\n' + 'LP-2,48.1,17.1\r\n' + '"SOL 001, Aténska",48.758672,21.262478\r\n',
+      'inventory_number,latitude,longitude\r\n' +
+        'LP-2,48.7105,21.1955\r\n' +
+        '"SOL 001, Aténska",48.71379336,21.19631239\r\n',
     );
     expect(queryMock).toHaveBeenCalledWith(expect.stringContaining('REPEATABLE READ READ ONLY'));
     expect(releaseMock).toHaveBeenCalledTimes(1);
@@ -66,7 +68,7 @@ describe('streamed street-light export', () => {
     const result = await fetchExport('json');
     const decoded = JSON.parse(result.body) as { schemaVersion: number; items: Array<Record<string, unknown>> };
     expect(decoded.schemaVersion).toBe(1);
-    expect(decoded.items[0]).toEqual({ inventory_number: 'LP-2', latitude: 48.1, longitude: 17.1 });
+    expect(decoded.items[0]).toEqual({ inventory_number: 'LP-2', latitude: 48.7105, longitude: 21.1955 });
     expect(decoded.items[1].inventory_number).toBe('SOL 001, Aténska');
   });
 
@@ -78,7 +80,7 @@ describe('streamed street-light export', () => {
       features: Array<{ geometry: { coordinates: number[] }; properties: Record<string, unknown> }>;
     };
     expect(decoded.type).toBe('FeatureCollection');
-    expect(decoded.features[0].geometry.coordinates).toEqual([17.1, 48.1]);
+    expect(decoded.features[0].geometry.coordinates).toEqual([21.1955, 48.7105]);
     expect(decoded.features[0].properties).toEqual({ inventory_number: 'LP-2' });
   });
 
@@ -87,8 +89,8 @@ describe('streamed street-light export', () => {
     const { body } = await fetchExport('csv');
     const rows = parseImportSource(Buffer.from(body), 'text/csv', 'export.csv');
     expect(rows.map((parsed) => parsed.payload)).toEqual([
-      { inventory_number: 'LP-2', latitude: 48.1, longitude: 17.1 },
-      { inventory_number: 'SOL 001, Aténska', latitude: 48.758672, longitude: 21.262478 },
+      { inventory_number: 'LP-2', latitude: 48.7105, longitude: 21.1955 },
+      { inventory_number: 'SOL 001, Aténska', latitude: 48.71379336, longitude: 21.19631239 },
     ]);
   });
 });
