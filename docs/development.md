@@ -17,16 +17,16 @@ npm run dev:admin                     # the administration, http://localhost:517
 ```
 
 For the backend: `docker compose up -d migrations`, then in `backend` `npm ci` and `npm run dev` with
-`DB_NAME=myslava_dev`.
+`DB_PORT=5532 DB_NAME=myslava_dev PORT=5200`.
 
 `docker compose down` stops it and keeps the data. With `-v` it also deletes the database.
 
 ## Folders
 
 ```text
-frontend/apps/public     the map and the form
+frontend/apps/public     the map, the form and the own report
 frontend/apps/admin      the administration
-frontend/shared          styles and helpers of both
+frontend/shared          map, names, styles and helpers of both
 frontend/nginx           the web server of production
 frontend/tests           unit, component and browser tests
 backend/src              the server, see architecture.md
@@ -61,15 +61,15 @@ Without a database the integration tests are skipped. They delete data, so they 
 name ends with `_test`:
 
 ```sh
-docker run -d --name lighting-tests -p 127.0.0.1:5433:5432 -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test \
+docker run -d --name myslava-tests -p 127.0.0.1:5433:5432 -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test \
   -e POSTGRES_DB=myslava_test postgis/postgis:16-3.6
-docker exec lighting-tests psql -U test -d myslava_test -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
+docker exec myslava-tests psql -U test -d myslava_test -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
 export DB_HOST=127.0.0.1 DB_PORT=5433 DB_USER=test DB_PASSWORD=test DB_NAME=myslava_test DATABASE_TESTS=true
 cd backend && npm run db:migrate && npm test
 ```
 
-The browser tests use the same variables and create their own database `myslava_e2e_test`. No test contacts AUSEMIO, a mail
-server or a map server.
+The browser tests use the same variables and create their own database `myslava_e2e_test`. No test contacts a map
+server.
 
 ## On GitHub
 
@@ -84,12 +84,11 @@ looks for known vulnerabilities every Monday, and Dependabot offers updates once
 `database/production/grant-application-roles.sql`, otherwise the server may not use it. Applied migrations are protected by a
 checksum and must not change.
 
-**Add a text or a language to the public site.** `frontend/apps/public/src/i18n/messages`; TypeScript reports a missing one.
+**Change a text of the public site.** `frontend/apps/public/src/i18n/sk.ts` and `en.ts`; TypeScript reports a missing one. For the
+text about personal data see [security.md](security.md#before-the-site-opens).
 
-**Change the kinds of faults.** They are codes of the AUSEMIO form: `backend/src/config/ausemioForm.ts`,
-`frontend/apps/public/src/config/ausemioForm.ts`, their names in `messages` and in
-`frontend/apps/admin/src/utils/faultTypeLabels.ts`.
+**Add a kind of report.** The code in `backend/src/domain/reportRules.ts`, its names and picture in
+`frontend/shared/reportNames.ts`. The database accepts any code, so an old one can be renamed but should not be removed.
 
-**Use it for another city.** Host names, map, mail and the address of AUSEMIO are settings. In the code belong to Košice:
-the boundary (`backend/src/data/service-area` and its generator `npm run generate:service-area`), the extent of the map
-(`kosiceMapBounds.ts`), the link to the privacy notice (`externalLinks.ts`), the texts, and the fields of the form.
+**Use it for another municipality.** Replace `backend/src/data/myslava.geojson` with one polygon in WGS 84; the map, the check of
+places and the import follow it. Then the contact in `config/office.ts`, the texts, and the names in `index.html` of both sites.

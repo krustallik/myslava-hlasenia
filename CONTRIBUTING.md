@@ -10,6 +10,6 @@
 
 - Fix a mistake together with a test that fails without the fix.
 - Never edit a migration that is already in `master`; add a new one.
-- No passwords, keys or real data of the city in the repository. It is public, and git keeps deleted files too.
+- No passwords, keys or real data of residents or of the municipality in the repository. Git keeps deleted files too.
 - Texts for residents and administrators say what happened and what to do, without codes and technical words.
 - Names of branches, commits and files describe the change, not the tool it was made with.

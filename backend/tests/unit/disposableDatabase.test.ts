@@ -16,7 +16,7 @@ describe('disposable E2E database operation guard', () => {
   });
 
   it.each([
-    ['another database', { DB_NAME: 'lighting_faults' }],
+    ['another database', { DB_NAME: 'myslava_dev' }],
     ['another machine', { DB_HOST: 'db.example.test' }],
     ['a production process', { NODE_ENV: 'production' }],
     ['a missing reset flag', { E2E_ALLOW_DB_RESET: undefined }],

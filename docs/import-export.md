@@ -13,7 +13,7 @@ imported twice changes nothing the second time. Example files: [`database/import
 | Format | JSON, GeoJSON, otherwise CSV |
 | Delimiter | line `sep=`; the one that gives known column names; the one that splits lines most evenly. `;` `,` tab `\|` |
 | Header | within the first ten lines, so a title above the table does not matter |
-| Columns | names in Slovak and English without accents and case, also the names of the GISPLAN export of the city |
+| Columns | names in Slovak and English without accents and case, also the names of the GISPLAN program used by the city of Košice |
 
 If the columns are not recognised, the page shows three rows and the administrator picks them.
 
@@ -22,8 +22,8 @@ Limits: 16 MiB and 50,000 rows.
 | A row is | When |
 |---|---|
 | refused | number missing, over 200 characters, starting with `=` `+` `-` `@`, or shortened by Excel to `1,23E+11`; coordinates missing, unreadable, `0, 0`, swapped or out of range; another number of columns than the header |
-| skipped | the number is the placeholder `ID` from the city export |
-| accepted with a warning | the lamp is outside Košice; residents cannot report it |
+| skipped | the number is the placeholder `ID` from that export |
+| accepted with a warning | the lamp is outside Myslava |
 
 ## Preview
 

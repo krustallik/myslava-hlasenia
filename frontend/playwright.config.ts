@@ -10,8 +10,9 @@ const browserArgs = [
   '--no-proxy-server',
 ];
 
-/** No test may ask a real map server for pictures. */
-const TILES = {
+/** The server of the tests, never the one of the developer, and no pictures from a real map server. */
+const SITE_ENV = {
+  VITE_DEV_PROXY_TARGET: 'http://127.0.0.1:5000',
   VITE_MAP_TILE_URL: 'https://synthetic.invalid/tiles/light/{z}/{x}/{y}.png',
   VITE_MAP_TILE_URL_DARK: 'https://synthetic.invalid/tiles/dark/{z}/{x}/{y}.png',
   VITE_MAP_ATTRIBUTION: 'Synthetic local tiles',
@@ -65,7 +66,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: false,
       timeout: 30_000,
-      env: TILES,
+      env: SITE_ENV,
       stdout: 'pipe',
       stderr: 'pipe',
     },
@@ -75,7 +76,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:5174',
       reuseExistingServer: false,
       timeout: 30_000,
-      env: TILES,
+      env: SITE_ENV,
       stdout: 'pipe',
       stderr: 'pipe',
     },

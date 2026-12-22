@@ -30,7 +30,13 @@ const photo = (shade: number) =>
     .jpeg()
     .toBuffer();
 
-async function addReport(kind: ReportKind, index: number, place: Position, lightPointId: number | null) {
+async function addReport(
+  kind: ReportKind,
+  index: number,
+  place: Position,
+  lightPointId: number | null,
+  daysAgo: number,
+) {
   const categories = REPORT_CATEGORIES[kind];
   const { number } = await submitReport(
     {
@@ -51,7 +57,7 @@ async function addReport(kind: ReportKind, index: number, place: Position, light
   await pool.query(
     `UPDATE reports SET submitted_at = NOW() - $2 * INTERVAL '1 day', status = $3::varchar,
             closed_at = CASE WHEN $3::varchar = 'resolved' THEN NOW() END WHERE id = $1`,
-    [number, index * 13, status],
+    [number, daysAgo, status],
   );
 }
 
@@ -71,12 +77,12 @@ async function seedDemo(): Promise<string> {
     [places.map(({ longitude }) => longitude), places.map(({ latitude }) => latitude)],
   );
   const { rows: lamps } = await pool.query<{ id: number }>('SELECT id FROM light_points ORDER BY id LIMIT 6');
-  for (const [index, lamp] of lamps.entries()) await addReport('lamp', index, places[index], lamp.id);
+  for (const [index, lamp] of lamps.entries()) await addReport('lamp', index, places[index], lamp.id, 150 - index * 8);
   for (let index = 0; index < 16; index += 1) {
     // Beside a lamp, not on it.
     const lamp = places[(index * 7) % places.length];
     const beside = { ...lamp, latitude: lamp.latitude + 0.0004 };
-    await addReport('disorder', index, isInArea(beside) ? beside : lamp, null);
+    await addReport('disorder', index, isInArea(beside) ? beside : lamp, null, 105 - index * 7);
   }
 
   const password = randomBytes(12).toString('base64url');

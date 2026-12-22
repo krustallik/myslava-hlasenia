@@ -2,25 +2,27 @@
 
 | Question | Chosen | Instead of | Why |
 |---|---|---|---|
-| What a lamp is | Number and position | Also address, type, state | The city export has nothing more, and the rest would grow old |
-| Choosing a place | A lamp from the list | Any point or an address | A pole number is exact for the repair crew |
+| Relation to the application of the city | A separate repository, database and server | Two branches, or one code with switches | Branches drift apart and block each other; now a change here cannot break the city |
+| Personal data | Stored here, deleted automatically | Passed on, as the city does | The office has no other system, and must be able to call the resident |
+| Contact | Telephone and e-mail required | Optional | The office wants to be able to ask, and it discourages false reports |
+| What is public at once | Kind, place, date and state of a disorder | The whole report | Photographs may show faces and number plates, a text may name somebody. The office publishes them |
+| Refused reports | Not on the map | Shown as refused | A false accusation should disappear |
+| Following a report | A secret link | Account with a password | One more password for a report once a year is too much |
+| E-mails | None | Confirmation by e-mail | No mail provider, no more data leaving the server |
+| Photographs | In the database, re-encoded | Files on a disk | One copy holds everything, and deleting a report deletes them. Re-encoding removes the position and the device |
+| Two administrators at once | The later one is told and sees the new state | The last one wins | Nobody loses a note |
 | Two sites | Two applications on two addresses | One with a hidden part | Residents do not get the code or the cookie of the administration |
-| Personal data | Only passed on | Stored here | What is not stored cannot leak. The price: without sending to the city nobody can contact the resident |
-| Sending to AUSEMIO | Off until switched on in two places | On from the start | A report cannot be taken back, and the interface is not confirmed |
-| When it is sent | While the resident waits | Later from a queue | Contacts would have to be stored for later |
-| No answer from the city | "Unconfirmed", repeat after 10 minutes | A failure, or an automatic repeat | A failure loses the report, an automatic repeat doubles it |
 | Import | Recognises the format, asks only when unsure | A fixed template | An official should not have to rewrite a file |
 | Database access | SQL by hand | ORM | Spatial queries, locks and the import in one statement |
-| Rights in the database | A role for each job | One owner | A mistake in the server cannot change tables or rewrite logs |
-| Outside services | Replaceable by settings: map, mail, address of AUSEMIO | Written in the code | The city chooses its own suppliers |
 | Server | Docker Compose, all differences in one `.env` | Kubernetes, a hosting service | One server is enough, and moving is simple |
 
 ## Limits
 
-- No report has been sent to the real AUSEMIO, no code through a real mail provider.
-- While sending is off, the application only counts reports. Somebody has to look into the administration.
-- The map loads all lamps at once. 50,000 were tried on a computer, not on phones.
+- The office is not told about a new report. Somebody has to look into the administration.
+- A resident who loses the private link has to ask the office.
+- The text about personal data was written with the project. The municipality, as the controller, has to approve it before the site
+  opens ([what to check](security.md#before-the-site-opens)).
+- A contact is checked only for its form; nobody proves that the telephone or e-mail belongs to the sender.
 - The browser tests run in Chromium only. Safari and Firefox are not tested.
-- The administration is only in Slovak. The boundary of Košice is part of the code
-  ([another city](development.md#how-to)).
-- The copies of the database and of the lamps are on the same server. Copying them elsewhere is up to its owner.
+- The administration is only in Slovak.
+- The copies of the database are on the same server and are not encrypted. Copying them elsewhere is up to its owner.

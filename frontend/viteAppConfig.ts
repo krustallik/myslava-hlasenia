@@ -33,7 +33,7 @@ export function viteAppConfig(
       port: options.port,
       strictPort: true,
       // In production Nginx serves the API on the same address.
-      proxy: { '/api': { target: env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:5000', changeOrigin: false } },
+      proxy: { '/api': { target: env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:5200', changeOrigin: false } },
       // File events do not reach a container from a Windows or macOS folder.
       watch: { usePolling: env.CHOKIDAR_USEPOLLING === 'true', interval: 1000 },
       fs: { allow: [frontendRoot] },

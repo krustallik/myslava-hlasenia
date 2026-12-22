@@ -11,7 +11,7 @@ describe('production frontend build', () => {
     ).not.toThrow();
   });
 
-  it.each(['VITE_AUSEMIO_API_KEY', 'VITE_JWT_SECRET', 'VITE_SMTP_PASSWORD'])('refuses %s', (name) => {
+  it.each(['VITE_MAP_API_KEY', 'VITE_JWT_SECRET', 'VITE_SMTP_PASSWORD'])('refuses %s', (name) => {
     expect(() => assertProductionBuildConfig({ [name]: 'must-not-be-bundled' })).toThrow(name);
     expect(() => assertProductionBuildConfig({ [name]: '' })).not.toThrow();
   });

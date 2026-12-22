@@ -18,7 +18,7 @@ const productionTestEnv: Record<string, string> = {
   JWT_SECRET: Buffer.from(Array.from({ length: 32 }, (_, index) => index + 1)).toString('base64url'),
   DB_HOST: 'db',
   DB_PORT: '5432',
-  DB_NAME: 'lighting_production_test',
+  DB_NAME: 'myslava_production_test',
   DB_USER: 'myslava_runtime',
   DB_PASSWORD: 'synthetic-runtime-password',
 };

@@ -55,7 +55,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
     if (!configuredDatabase.endsWith('_test')) {
       throw new Error('Production-foundation integration may run only when DB_NAME ends with _test.');
     }
-    const databaseName = `lighting_pf_${process.pid}_${Math.random().toString(36).slice(2, 8)}_test`;
+    const databaseName = `myslava_pf_${process.pid}_${Math.random().toString(36).slice(2, 8)}_test`;
     const maintenance = createAdminPool('postgres');
     let applicationRolesProvisioned = false;
     let databaseProvisioned = false;

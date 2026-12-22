@@ -1,29 +1,30 @@
-# Public lighting fault reporting
+# Hlásenia Myslava
 
-Residents of Košice report a broken street lamp by choosing it on a map. The city keeps the list of lamps and sees which
-of them are reported and how often.
+Residents of Košice-Myslava show a place on the map and report a street lamp that does not work, or a disorder: a badly parked
+car, a dump, a fallen tree. The local office handles the reports in its own administration. Everything is stored in one own
+database and nothing is sent to any other system.
 
-*Slovensky: obyvateľ vyberie na mape lampu, ktorá nesvieti, a nahlási poruchu. Mesto v administrácii spravuje zoznam lámp
-a vidí hlásenia. Návod pre administrátora je v [docs/administrator.sk.md](docs/administrator.sk.md).*
+*Slovensky: obyvateľ ukáže na mape lampu alebo miesto s neporiadkom, pridá fotografiu a kontakt a odošle hlásenie. Miestny
+úrad ho vybaví v administrácii. Návod je v [docs/administrator.sk.md](docs/administrator.sk.md).*
 
-| Map | Report |
+| Map of disorders | Report |
 |---|---|
-| ![Lamps on the map](docs/images/public-map-demo.png) | ![Form of a report](docs/images/public-report-details-demo.png) |
-| **Administration** | **List of lamps** |
-| ![Overview of the administration](docs/images/admin-dashboard-demo.png) | ![Table of lamps](docs/images/admin-inventory-demo.png) |
+| ![Disorders on the map](docs/images/public-map.png) | ![Form of a report](docs/images/public-report.png) |
+| **Reports in the administration** | **One report** |
+| ![Map of reports](docs/images/admin-reports-map.png) | ![Detail of a report](docs/images/admin-report.png) |
 
-The pictures show made-up lamps.
+The pictures show made-up lamps, reports and people.
 
 ## What it does
 
-- **Public site.** A map with all lamps, a form in Slovak and English with a description, contact and photos, a page that
-  explains how to report a fault.
-- **Administration.** Lamps (add, edit, import and export of CSV, JSON, GeoJSON), reports, logs, accounts, settings.
-- **Reports.** The server keeps only the time, the lamp and the kind of fault. Contacts, descriptions and photos are never
-  stored. They are passed on to the city system AUSEMIO, once an administrator switches that on.
-
-> Sending to AUSEMIO is off by default and has never been tried with the real city server. While it is off, a report is only
-> counted here and nobody else learns about it. See [what is not confirmed yet](docs/reports.md#not-confirmed-yet).
+- **Map in two layers.** Lamps, and disorders of the last month, half a year, year or all time. A place outside Myslava cannot
+  be chosen.
+- **Report.** Kind, description, up to 5 photographs, telephone and e-mail. Slovak and English, light and dark, no account.
+- **Private link.** After sending, the resident gets a link that shows the state of the report and can delete the personal data.
+- **Administration.** Reports in a list, on a map and by lamp; states, notes, a history, export; what of the description and
+  photographs the public may see. Lamps with import and export, accounts, logs.
+- **Personal data.** Consent with the version of the text, automatic deletion after a set time, export and erasure for a person
+  who asks. See [security and personal data](docs/security.md).
 
 ## Try it on your computer
 
@@ -34,8 +35,8 @@ docker compose up -d --build
 docker compose run --rm seed
 ```
 
-The second command creates 48 made-up lamps and an administrator, and prints the password. The map is on
-<http://localhost:5173>, the administration on <http://localhost:5174>.
+The second command creates made-up lamps and reports and an administrator, and prints the password. The map is on
+<http://localhost:5273>, the administration on <http://localhost:5274>.
 
 ## Documentation
 
@@ -46,7 +47,7 @@ The second command creates 48 made-up lamps and an administrator, and prints the
 | solve a problem on the server | [Problems and care](docs/maintenance.md) |
 | change the code | [Development](docs/development.md) |
 | understand the whole | [Architecture](docs/architecture.md), [decisions and limits](docs/decisions.md) |
-| understand one part | [Reports and AUSEMIO](docs/reports.md), [import and export](docs/import-export.md), [e-mail codes](docs/email-verification.md), [security and personal data](docs/security.md) |
+| understand one part | [Reports](docs/reports.md), [import and export](docs/import-export.md), [security and personal data](docs/security.md) |
 | look something up | [API](docs/api.md), [database](docs/database.md), [settings](.env.production.example) |
 
 ## Built with
@@ -55,6 +56,8 @@ React, TypeScript and Leaflet; Node.js with Express; PostgreSQL with PostGIS; Ng
 
 ## Origin
 
-Diploma project at the Technical University of Košice (TUKE). Boundary of the city: GKÚ Bratislava (ZBGIS),
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright)
-contributors.
+It grew out of the application for street lamps of the city of Košice, a diploma project at the Technical University of Košice
+(TUKE). Since then the two are independent: separate code, database, server and releases.
+
+Boundary of Myslava: GKÚ Bratislava (ZBGIS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Map:
+© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
