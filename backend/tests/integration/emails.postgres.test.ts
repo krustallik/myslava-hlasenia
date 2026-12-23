@@ -194,6 +194,25 @@ describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
     expect((await myReport(receipts[10].token)).linkEmailed).toBe(false);
   });
 
+  it('cannot turn the mailbox into a sender of spam: a day has a limit for all addresses together', async () => {
+    const { letters, work } = await startAll();
+    const { send } = await signedIn();
+    const { number } = await report();
+    await pool.query(
+      "INSERT INTO report_emails (report_id, kind, sent_at) SELECT $1, 'received', NOW() FROM generate_series(1, 198)",
+      [number],
+    );
+    expect((await myReport((await report({ email: 'jana@example.test' })).token)).linkEmailed).toBe(true);
+    // The page of the next one offers the link itself, and the end of the work is still announced.
+    const { number: later, token } = await report({ email: 'peter@example.test' });
+    expect((await myReport(token)).linkEmailed).toBe(false);
+    await send('PATCH', `/reports/${later}`, { version: 1, status: 'resolved' });
+    await work();
+    expect(letters.map(({ to }) => to)).toEqual(['obyvatel@example.test', 'jana@example.test', 'peter@example.test']);
+    await pool.query("UPDATE report_emails SET created_at = NOW() - INTERVAL '25 hours'");
+    expect((await myReport((await report({ email: 'eva@example.test' })).token)).linkEmailed).toBe(true);
+  });
+
   it('do not arrive after a week, when nobody expects them any more', async () => {
     const { letters, work } = await startAll();
     const { token } = await report();

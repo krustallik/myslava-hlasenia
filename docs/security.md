@@ -19,7 +19,7 @@
 | Guessing passwords | 20 failed attempts in 15 minutes for one name from one address, 100 for all names; an unknown name takes as long as a wrong password |
 | Guessing a private link | A secret of 32 bytes, 200 questions in 10 minutes per address |
 | False reports by a script | 20 in 10 minutes per address |
-| Letters to strangers, whose address anybody can type | A letter never repeats what was written in the form; at most 10 confirmations a day for one address |
+| Letters to strangers, whose address anybody can type | A letter never repeats what was written in the form; at most 10 confirmations a day for one address, 200 for all together |
 | Dangerous files | Only a picture is accepted, and the server stores its own new JPEG, never the uploaded file |
 | Injected scripts | Content-Security-Policy allows only own files and map pictures; React escapes texts |
 | SQL injection | Parameters only |

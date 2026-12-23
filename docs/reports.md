@@ -47,7 +47,8 @@ The link comes by e-mail, and the page after sending says so. When no letter can
 | It is closed, with the reason | when the office declines it |
 
 Nothing is sent when the work starts. A letter is in the language of the form. It never repeats what was written there, because
-anybody can type the address of somebody else; for the same reason one address gets at most 10 confirmations a day.
+anybody can type the address of somebody else. For the same reason one address gets at most 10 confirmations a day and all together
+200, so that the provider does not take the mailbox for a sender of spam. Above that, the page after sending offers the link itself.
 
 `services/emails/queueEmail.ts` writes a letter to the table `report_emails` together with the change that caused it. A separate
 process, `scripts/mailer.ts`, sends it within seconds:
