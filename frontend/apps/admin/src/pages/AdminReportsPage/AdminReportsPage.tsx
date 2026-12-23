@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReportsByLampPanel } from '@admin/components/ReportsByLampPanel/ReportsByLampPanel';
 import { ViewSwitch } from '@admin/components/ViewSwitch/ViewSwitch';
+import { useAdminAuth } from '@admin/context/AdminAuthContext';
 import { adminApi } from '@admin/services/adminApi';
 import shared from '@admin/styles/adminShared.module.css';
 import { updateAdminQuery } from '@admin/utils/adminUrlState';
@@ -24,7 +25,8 @@ let lastSearch = '';
 
 export function AdminReportsPage() {
   const [params, setParams] = useSearchParams();
-  const view = VIEWS.find(([value]) => value === params.get('view'))?.[0] ?? 'list';
+  const favourite = useAdminAuth().admin?.preferences.reportsView ?? 'list';
+  const view = VIEWS.find(([value]) => value === params.get('view'))?.[0] ?? favourite;
   const [text, setText] = useState(lastSearch);
   const [search, setSearch] = useState(lastSearch);
   const [exportState, setExportState] = useState<{ busy: boolean; error?: string }>({ busy: false });
@@ -60,7 +62,8 @@ export function AdminReportsPage() {
         <ViewSwitch
           views={VIEWS}
           view={view}
-          onChange={(next) => updateAdminQuery(setParams, { view: next === 'list' ? null : next })}
+          favourite={favourite}
+          onChange={(next) => updateAdminQuery(setParams, { view: next === favourite ? null : next })}
         />
       </header>
       {view === 'lamps' ? (

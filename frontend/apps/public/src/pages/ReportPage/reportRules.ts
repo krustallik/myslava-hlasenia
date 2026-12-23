@@ -1,4 +1,5 @@
 import type { ReportKind } from '@shared/reportNames';
+import type { ContactChecks } from '@/api/mapData';
 import type { Messages } from '@/i18n/sk';
 
 export interface ReportValues {
@@ -44,14 +45,18 @@ const isEmail = (value: string) =>
 export const asksForWords = (kind: ReportKind, category: string) => kind === 'disorder' || category === 'other';
 
 /** What is still wrong. The server checks everything again. */
-export function findErrors(kind: ReportKind, values: ReportValues): Partial<Record<Field, ErrorName>> {
+export function findErrors(
+  kind: ReportKind,
+  values: ReportValues,
+  checks: ContactChecks,
+): Partial<Record<Field, ErrorName>> {
   const description = asksForWords(kind, values.category) ? values.description.trim() : '';
   const errors: Partial<Record<Field, ErrorName>> = {};
   if (!values.category) errors.category = 'category';
   if (description.length > MAX_DESCRIPTION) errors.description = 'descriptionLong';
   else if (values.category === 'other' && !description) errors.description = 'description';
-  if (!isPhone(values.phone)) errors.phone = 'phone';
-  if (!isEmail(values.email)) errors.email = 'email';
+  if (checks.phone && !isPhone(values.phone)) errors.phone = 'phone';
+  if (checks.email && !isEmail(values.email)) errors.email = 'email';
   if (values.name.trim().length > MAX_NAME) errors.name = 'name';
   if (!values.consent) errors.consent = 'consent';
   return errors;

@@ -71,6 +71,7 @@ export function ReportPage() {
           area={site.data.area}
           position={position}
           lamp={lamp ?? null}
+          checks={site.data.contactChecks}
           choosePlace={choose}
         />
       ) : (

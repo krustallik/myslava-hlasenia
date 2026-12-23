@@ -165,7 +165,7 @@ export const en: Messages = {
       ],
       [
         'What we collect and why',
-        'Phone, e-mail, name (if you give it), description, photographs and the place. We need them only to deal with the report: you get an e-mail with a link to the report, and another one when we close it. The legal basis is your consent under Article 6(1)(a) of the GDPR. The consent is voluntary, but without it we cannot take a report through this site.',
+        'Phone, e-mail and name (if you give them), description, photographs and the place. We need them only to deal with the report: you get an e-mail with a link to the report, and another one when we close it. The legal basis is your consent under Article 6(1)(a) of the GDPR. The consent is voluntary, but without it we cannot take a report through this site.',
       ],
       [
         'Who sees it',

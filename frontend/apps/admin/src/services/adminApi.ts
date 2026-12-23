@@ -1,5 +1,6 @@
 import type {
   AdminAccount,
+  AdminPreferences,
   AdminStreetLightRow,
   AdminUser,
   ImportBatchHistoryPage,
@@ -22,8 +23,8 @@ import type {
   ReportPage,
   ReportPoint,
   ReportQuery,
-  RetentionSetting,
 } from '@admin/types/reports';
+import type { ContactChecks, OfficeSettings, RetentionSetting } from '@admin/types/settings';
 import type { Area } from '@shared/map/area';
 import { buildQuery, http, jsonRequest, readBlob } from './adminHttp';
 import { downloadFile } from './downloadFile';
@@ -90,7 +91,10 @@ export const adminApi = {
   getImportRows: (id: number, params: PageParams & { outcome?: string; cursor?: number } = {}) =>
     http.get<ImportBatchRowPage>(`/admin/street-lights/imports/${id}/rows${buildQuery({ ...params })}`),
 
-  getRetention: () => http.get<RetentionSetting>('/admin/settings/retention'),
+  getSettings: () => http.get<OfficeSettings>('/admin/settings'),
+  setContactChecks: (checks: ContactChecks) => http.put<ContactChecks>('/admin/settings/contact-checks', checks),
+  savePreferences: (preferences: AdminPreferences) =>
+    http.put<AdminPreferences>('/admin/settings/preferences', preferences),
   setRetention: (days: number) => http.put<RetentionSetting>('/admin/settings/retention', { days }),
 
   getActivityLogs: (params: PageParams = {}) =>

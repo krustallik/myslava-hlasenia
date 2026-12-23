@@ -204,6 +204,20 @@ describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
     expect((await myReport(token)).linkEmailed).toBe(false);
   });
 
+  it('are not promised to somebody who has given no address, when the office does not ask for one', async () => {
+    const { work } = await startAll();
+    const { send } = await signedIn();
+    await send('PUT', '/settings/contact-checks', { phone: true, email: false });
+    for (const email of ['nemám', undefined]) {
+      const { number, token } = await report({ email });
+      expect((await myReport(token)).linkEmailed).toBe(false);
+      await send('PATCH', `/reports/${number}`, { version: 1, status: 'resolved' });
+      expect((await jsonOf(send('GET', `/reports/${number}`))).data).toMatchObject({ mail: 'no_address', emails: [] });
+    }
+    expect(await queue()).toEqual([]);
+    expect(await work()).toBeNull();
+  });
+
   it('are not promised or stored where nobody has set up a mailbox', async () => {
     await startApi();
     const { token } = await report();

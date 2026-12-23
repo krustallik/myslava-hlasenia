@@ -1,12 +1,25 @@
+export type StartPagePart = 'new' | 'in_progress' | 'lamp_month' | 'disorder_month' | 'recent' | 'import';
+type DataView = 'list' | 'map';
+
+/** How an administrator arranged the pages for themself. */
+export interface AdminPreferences {
+  /** Parts of the start page that are not shown. */
+  hidden: StartPagePart[];
+  /** What the page of reports and the page of lamps open with. */
+  reportsView: DataView;
+  lampsView: DataView;
+}
+
 export interface AdminUser {
   id: number;
   username: string;
   fullName: string | null;
   /** The first administrator, who manages the accounts of the others. */
   isMain: boolean;
+  preferences: AdminPreferences;
 }
 
-export interface AdminAccount extends AdminUser {
+export interface AdminAccount extends Omit<AdminUser, 'preferences'> {
   createdAt: string;
 }
 

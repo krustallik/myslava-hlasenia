@@ -1,4 +1,5 @@
 import { pool } from '../../db/pool.js';
+import { saveSetting } from '../appSettings.service.js';
 
 export interface MailerState {
   works: boolean;
@@ -16,10 +17,32 @@ export const MAILER_WORKS = `EXISTS (
 export const MAILBOX_IS_SET_UP = `EXISTS (
   SELECT 1 FROM app_settings WHERE key = 'mailer' AND updated_at > NOW() - INTERVAL '7 days')`;
 
-export async function saveMailerState(state: MailerState): Promise<void> {
-  await pool.query(
-    `INSERT INTO app_settings (key, value, updated_at) VALUES ('mailer', $1::jsonb, NOW())
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-    [JSON.stringify(state)],
+export const saveMailerState = (state: MailerState): Promise<void> => saveSetting('mailer', state);
+
+/** What an administrator is told about the mailbox. */
+type MailState =
+  { state: 'off' } | { state: 'works'; from: string } | { state: 'broken'; from: string; reason: string };
+
+/** The codes of a mail server say nothing to the office. */
+const REASONS: Partial<Record<string, string>> = {
+  EAUTH: 'login',
+  ECONNECTION: 'connection',
+  EDNS: 'connection',
+  ESOCKET: 'connection',
+  ETIMEDOUT: 'connection',
+  ETLS: 'connection',
+  EENVELOPE: 'sender',
+};
+
+export async function getMailState(): Promise<MailState> {
+  const { rows } = await pool.query<{ value: MailerState; alive: boolean }>(
+    `SELECT value, ${MAILER_WORKS} AS alive FROM app_settings WHERE key = 'mailer' AND ${MAILBOX_IS_SET_UP}`,
   );
+  if (!rows[0]) return { state: 'off' };
+  const { value, alive } = rows[0];
+  const { works, from, error } = value;
+  if (alive) return { state: 'works', from };
+  // It worked the last time anybody heard of it, but its process says nothing any more.
+  if (works) return { state: 'broken', from, reason: 'silent' };
+  return { state: 'broken', from, reason: REASONS[error?.split(' ')[0] ?? ''] ?? 'other' };
 }

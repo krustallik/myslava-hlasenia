@@ -3,6 +3,7 @@ import { readReportInput, isTrackingToken } from '../domain/reportInput.js';
 import { isPeriod } from '../domain/reportRules.js';
 import { createReportRateLimit, createTrackingRateLimit } from '../middleware/reportRateLimit.js';
 import type { ReportUpload } from '../middleware/reportUpload.js';
+import { getContactChecks } from '../services/appSettings.service.js';
 import { getPublicPhoto, listPublicDisorders, listPublicLamps } from '../services/reports/publicReports.js';
 import { getResidentPhoto, getResidentReport, withdrawConsent } from '../services/reports/residentReport.js';
 import { submitReport } from '../services/reports/submitReport.js';
@@ -60,7 +61,8 @@ export function createPublicRouter(upload: ReportUpload): Router {
     createReportRateLimit(),
     asyncHandler(async (request, response) => {
       const photos = await upload(request, response);
-      const receipt = await submitReport(readReportInput((request.body ?? {}) as Record<string, unknown>), photos);
+      const fields = (request.body ?? {}) as Record<string, unknown>;
+      const receipt = await submitReport(readReportInput(fields, await getContactChecks()), photos);
       response.status(receipt.duplicate ? 200 : 201).json({ success: true, data: receipt });
     }),
   );

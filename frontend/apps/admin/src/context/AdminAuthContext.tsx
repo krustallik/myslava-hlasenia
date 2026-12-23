@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { adminApi } from '@admin/services/adminApi';
-import type { AdminUser } from '@admin/types/admin';
+import type { AdminPreferences, AdminUser } from '@admin/types/admin';
 
 interface AdminAuthContextValue {
   admin: AdminUser | null;
@@ -8,6 +8,7 @@ interface AdminAuthContextValue {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshAdmin: () => Promise<void>;
+  savePreferences: (preferences: AdminPreferences) => Promise<AdminPreferences>;
 }
 
 const AdminAuthContext = createContext<AdminAuthContextValue | null>(null);
@@ -42,9 +43,15 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const savePreferences = useCallback(async (wanted: AdminPreferences) => {
+    const preferences = await adminApi.savePreferences(wanted);
+    setAdmin((current) => current && { ...current, preferences });
+    return preferences;
+  }, []);
+
   const value = useMemo(
-    () => ({ admin, loading, login, logout, refreshAdmin }),
-    [admin, loading, login, logout, refreshAdmin],
+    () => ({ admin, loading, login, logout, refreshAdmin, savePreferences }),
+    [admin, loading, login, logout, refreshAdmin, savePreferences],
   );
 
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;

@@ -17,7 +17,9 @@ function LampLink({ report: { lightPointId, inventoryNumber, otherOpenForLamp } 
       {otherOpenForLamp > 0 && (
         <>
           {' · '}
-          <Link to={adminPath(`reports?lamp=${lightPointId}`)}>ďalšie nevybavené hlásenia: {otherOpenForLamp}</Link>
+          <Link to={adminPath(`reports?lamp=${lightPointId}&view=list`)}>
+            ďalšie nevybavené hlásenia: {otherOpenForLamp}
+          </Link>
         </>
       )}
     </>

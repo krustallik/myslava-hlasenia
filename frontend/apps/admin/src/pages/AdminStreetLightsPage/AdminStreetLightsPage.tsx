@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ViewSwitch } from '@admin/components/ViewSwitch/ViewSwitch';
 import { adminPath } from '@admin/config/adminRoutes';
+import { useAdminAuth } from '@admin/context/AdminAuthContext';
 import shared from '@admin/styles/adminShared.module.css';
 import { updateAdminQuery } from '@admin/utils/adminUrlState';
 import { LampsList } from './LampsList';
@@ -14,7 +15,8 @@ const VIEWS = [
 
 export function AdminStreetLightsPage() {
   const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'map' ? 'map' : 'list';
+  const favourite = useAdminAuth().admin?.preferences.lampsView ?? 'list';
+  const view = VIEWS.find(([value]) => value === params.get('view'))?.[0] ?? favourite;
   const [count, setCount] = useState<number | null>(null);
   return (
     <section className={`${shared.page} ${shared.widePage}`}>
@@ -41,7 +43,8 @@ export function AdminStreetLightsPage() {
           <ViewSwitch
             views={VIEWS}
             view={view}
-            onChange={(next) => updateAdminQuery(setParams, { view: next === 'list' ? null : next, lamp: null })}
+            favourite={favourite}
+            onChange={(next) => updateAdminQuery(setParams, { view: next === favourite ? null : next, lamp: null })}
           />
         </div>
       </header>

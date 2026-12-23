@@ -249,3 +249,37 @@ test('the reports of the admin fit a phone, and their map opens a report', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await axe(page);
 });
+
+test('the settings hold for the pages of the office and for the form of the residents', async ({ page }) => {
+  await signIn(page, '/settings');
+  await page.setViewportSize({ width: 360, height: 800 });
+  const card = (name: string) => page.getByRole('region', { name });
+  const start = card('Čo ukazuje Prehľad');
+  await start.getByLabel('Import svetelných bodov').uncheck();
+  await expect(start.getByRole('status')).toHaveText('Uložené.');
+  const views = card('Čím sa stránky otvoria');
+  await views.getByRole('group', { name: 'Hlásenia' }).getByRole('button', { name: 'Mapa' }).click();
+  await expect(views.getByRole('status')).toHaveText('Uložené.');
+  const form = card('Formulár pre obyvateľov');
+  await form.getByLabel('Kontrolovať telefónne číslo').uncheck();
+  await form.getByLabel('Kontrolovať e-mail').uncheck();
+  await expect(form.getByRole('status')).toHaveText('Uložené.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await axe(page);
+
+  // Opened anew, so it is the server that remembers.
+  await page.goto(`${ADMIN_ORIGIN}/`);
+  await expect(page.getByRole('heading', { name: 'Najnovšie hlásenia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Import svetelných bodov' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Nevybavené hlásenia' }).click();
+  await expect(page.getByRole('region', { name: 'Mapa hlásení' })).toBeVisible();
+
+  await page.goto('/report?place=48.7125,21.1985');
+  await page.getByRole('radio', { name: /Vandalizmus/ }).check();
+  await expect(page.getByLabel('Telefón (nepovinné)')).toBeVisible();
+  await expect(page.getByLabel('E-mail (nepovinné)')).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Súhlasím/ }).check();
+  await page.getByRole('button', { name: 'Odoslať hlásenie' }).click();
+  await expect(page.getByRole('heading', { name: /^Hlásenie č\. \d+$/ })).toBeVisible();
+  await expect(page.getByText('Uložte si odkaz na túto stránku')).toBeVisible();
+});

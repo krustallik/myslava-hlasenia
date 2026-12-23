@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from '@admin/components/ContactLinks/ContactLinks';
 import shared from '@admin/styles/adminShared.module.css';
 import type { ReportDetail } from '@admin/types/reports';
 import { formatOperatorDateTime } from '@admin/utils/formatOperatorDateTime';
@@ -29,16 +30,10 @@ export function ContactCard({ report }: { report: ReportDetail }) {
             </>
           )}
           <dt>Telefón</dt>
-          <dd>{contactPhone ? <a href={`tel:${contactPhone}`}>{contactPhone}</a> : '—'}</dd>
+          <dd>{contactPhone ? <PhoneLink phone={contactPhone} /> : '—'}</dd>
           <dt>E-mail</dt>
           <dd>
-            {contactEmail ? (
-              <a href={`mailto:${contactEmail}?subject=${encodeURIComponent(`Hlásenie č. ${report.id} – Myslava`)}`}>
-                {contactEmail}
-              </a>
-            ) : (
-              '—'
-            )}
+            {contactEmail ? <EmailLink email={contactEmail} subject={`Hlásenie č. ${report.id} – Myslava`} /> : '—'}
           </dd>
         </dl>
       )}

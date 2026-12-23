@@ -16,6 +16,7 @@ const ACTION_LABELS: Record<string, string> = {
   report_personal_data_removed: 'Vymazanie osobných údajov hlásenia',
   report_deleted: 'Zmazanie hlásenia',
   retention_changed: 'Zmena doby uchovávania osobných údajov',
+  contact_checks_changed: 'Zmena kontroly telefónu a e-mailu',
 };
 
 /** Done by a command on the server, so no signed-in admin stands behind them. */

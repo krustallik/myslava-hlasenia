@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { adminAccount } from './support/adminAccount';
 import { AREA } from './support/area';
 import './support/leafletInJsdom';
 import { AdminReportsPage } from '@admin/pages/AdminReportsPage/AdminReportsPage';
 import { lastReports } from '@admin/pages/AdminReportsPage/lastReports';
+import type { AdminUser } from '@admin/types/admin';
 
-const { api } = vi.hoisted(() => ({
+const { api, auth } = vi.hoisted(() => ({
   api: {
     searchReports: vi.fn(),
     getReportPoints: vi.fn(),
@@ -18,8 +20,10 @@ const { api } = vi.hoisted(() => ({
     getArea: vi.fn(),
     listStreetLights: vi.fn(),
   },
+  auth: { admin: null as AdminUser | null },
 }));
 vi.mock('@admin/services/adminApi', () => ({ adminApi: api }));
+vi.mock('@admin/context/AdminAuthContext', () => ({ useAdminAuth: () => auth }));
 
 const ROW = {
   id: 7,
@@ -66,6 +70,7 @@ const address = () => screen.getByLabelText('Adresa').textContent;
 const lastSearch = () => api.searchReports.mock.calls.at(-1)?.[0];
 
 beforeEach(() => {
+  auth.admin = adminAccount();
   api.searchReports.mockResolvedValue({ items: [ROW], total: 60, page: 1, limit: 25 });
   api.getReportPoints.mockResolvedValue([ROW]);
   api.getReport.mockResolvedValue(DETAIL);
@@ -183,6 +188,21 @@ describe('AdminReportsPage', () => {
     await waitFor(() => expect(lastSearch()).toMatchObject({ lightPointId: 3 }));
     await user.click(screen.getByRole('button', { name: 'Zobraziť všetky' }));
     await waitFor(() => expect(lastSearch().lightPointId).toBeUndefined());
+  });
+
+  it('opens with the view its administrator likes more, and offers the other one second', async () => {
+    const user = userEvent.setup();
+    auth.admin = adminAccount({ reportsView: 'map' });
+    renderPage('/reports?status=new');
+    await screen.findByRole('button', { name: /^Č\. 7/ });
+    expect(api.searchReports).not.toHaveBeenCalled();
+    const views = within(screen.getByRole('group', { name: 'Zobrazenie' })).getAllByRole('button');
+    expect(views.slice(0, 2).map(({ textContent }) => textContent)).toEqual(['Mapa', 'Zoznam']);
+    await user.click(views[1]);
+    expect(address()).toBe('/reports?status=new&view=list');
+    expect(await screen.findByRole('link', { name: '7' })).toBeTruthy();
+    await user.click(views[0]);
+    expect(address()).toBe('/reports?status=new');
   });
 
   it('ignores unknown values in the address', async () => {

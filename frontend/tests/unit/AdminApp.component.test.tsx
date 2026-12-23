@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { adminAccount } from './support/adminAccount';
 import { AdminAuthProvider } from '@admin/context/AdminAuthContext';
 import AdminApp from '@admin/App';
 
@@ -25,7 +26,6 @@ const { api } = vi.hoisted(() => ({
     importConfirm: vi.fn(),
     getImportStatus: vi.fn(),
     getImportRows: vi.fn(),
-    getRetention: vi.fn(),
     getArea: vi.fn(),
     getInventoryAuditLogs: vi.fn(),
     getActivityLogs: vi.fn(),
@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const admin = { id: 7, username: 'synthetic-admin', fullName: 'Synthetic Admin', isMain: true };
+const admin = adminAccount();
 const lightPointRow = {
   id: 31,
   inventory_number: 'SYNTHETIC-31',
@@ -133,7 +133,6 @@ beforeEach(() => {
     pagination: { page: 1, limit: 25, totalPages: 1 },
     summary: { toCreate: 1, toUpdate: 0, unchanged: 0, skipped: 0, errors: 0 },
   });
-  api.getRetention.mockResolvedValue({ days: 730, min: 30, max: 730, limitDays: 730 });
   api.getArea.mockResolvedValue(null);
   api.getActivityLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
   api.getInventoryAuditLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
@@ -147,6 +146,7 @@ beforeEach(() => {
     lampMonth: 0,
     disorderMonth: 0,
     recent: [],
+    mail: 'off',
   });
 });
 

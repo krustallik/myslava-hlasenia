@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { adminAccount } from './support/adminAccount';
 import { AREA } from './support/area';
 import './support/leafletInJsdom';
-import type { AdminStreetLightRow } from '@admin/types/admin';
+import type { AdminStreetLightRow, AdminUser } from '@admin/types/admin';
 
-const { api } = vi.hoisted(() => ({
+const { api, auth } = vi.hoisted(() => ({
   api: {
     listStreetLights: vi.fn(),
     exportStreetLights: vi.fn(),
@@ -15,8 +16,10 @@ const { api } = vi.hoisted(() => ({
     createStreetLight: vi.fn(),
     getArea: vi.fn(),
   },
+  auth: { admin: null as AdminUser | null },
 }));
 vi.mock('@admin/services/adminApi', () => ({ adminApi: api }));
+vi.mock('@admin/context/AdminAuthContext', () => ({ useAdminAuth: () => auth }));
 
 afterEach(() => {
   cleanup();
@@ -62,6 +65,7 @@ let AdminStreetLightsPage: typeof import('@admin/pages/AdminStreetLightsPage/Adm
 beforeEach(async () => {
   // The page remembers which part of the map was seen; every test starts as a new visit.
   vi.resetModules();
+  auth.admin = adminAccount();
   ({ AdminStreetLightsPage } = await import('@admin/pages/AdminStreetLightsPage/AdminStreetLightsPage'));
   api.listStreetLights.mockResolvedValue(page());
   api.exportStreetLights.mockResolvedValue(undefined);
@@ -330,7 +334,7 @@ describe('the map of lamps', () => {
     const quiet = await windowOf('Lampa LP-11');
     expect(quiet.getByText('Nemá žiadne nevybavené hlásenie.')).toBeTruthy();
     expect(quiet.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Hlásenia lampy', '/reports?lamp=11&status=all'],
+      ['Hlásenia lampy', '/reports?lamp=11&status=all&view=list'],
       ['Upraviť alebo presunúť', '/street-lights/11/edit'],
       ['Detail', '/street-lights/11'],
     ]);
@@ -338,6 +342,18 @@ describe('the map of lamps', () => {
     expect((await windowOf('Lampa LP-12')).getByText(/^Nahlásená od 20\. 10\. 2026/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Zavrieť' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens at once for an administrator who likes it more', async () => {
+    const user = userEvent.setup();
+    auth.admin = adminAccount({ lampsView: 'map' });
+    renderInventory('/street-lights');
+    expect(await screen.findByRole('button', { name: 'Lampa LP-11' })).toBeTruthy();
+    const views = within(screen.getByRole('group', { name: 'Zobrazenie' })).getAllByRole('button');
+    expect(views.map(({ textContent }) => textContent)).toEqual(['Mapa', 'Zoznam']);
+    await user.click(views[1]);
+    expect(screen.getByLabelText('Aktuálna URL').textContent).toBe('?view=list');
+    expect(await screen.findByText('LP-11')).toBeTruthy();
   });
 
   it('opens at the lamp of the address, and is where a new lamp is added', async () => {

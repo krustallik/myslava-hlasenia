@@ -4,7 +4,7 @@ import type { Area, Position } from '@shared/map/area';
 import { PlacePreview } from '@shared/map/PlacePreview';
 import type { ReportKind } from '@shared/reportNames';
 import { ApiError } from '@/api/client';
-import type { Lamp } from '@/api/mapData';
+import type { ContactChecks, Lamp } from '@/api/mapData';
 import { sendReport } from '@/api/reports';
 import ui from '@/components/ui.module.css';
 import { CONSENT_VERSION } from '@/config/office';
@@ -32,10 +32,11 @@ interface Props {
   position: Position;
   /** Only of a lamp report. */
   lamp: Lamp | null;
+  checks: ContactChecks;
   choosePlace: string;
 }
 
-export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
+export function ReportForm({ kind, area, position, lamp, checks, choosePlace }: Props) {
   const { locale, theme, messages, formatDate } = usePreferences();
   const text = messages.form;
   const navigate = useNavigate();
@@ -81,7 +82,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
     event.preventDefault();
     if (sending || photos.loading) return;
     setRefusal(null);
-    const found = findErrors(kind, values);
+    const found = findErrors(kind, values, checks);
     if (Object.keys(found).length > 0) {
       showErrors(found);
       return;
@@ -156,7 +157,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
           {photosLost && <p className={ui.muted}>{text.photosLost}</p>}
           <PhotosField {...photos} />
         </section>
-        <ContactFields values={values} say={say} onChange={change} />
+        <ContactFields values={values} checks={checks} say={say} onChange={change} />
         {refusal && (
           <p className={ui.error} role="alert">
             {text.errors[refusal]}

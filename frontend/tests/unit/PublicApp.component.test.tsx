@@ -71,6 +71,23 @@ describe('the form', () => {
     expect(screen.queryByRole('button', { name: 'Kopírovať odkaz' }) === null).toBe(emailed);
   });
 
+  it('insists on a phone and an e-mail only when the office checks them', async () => {
+    const user = userEvent.setup();
+    answers['GET /site'] = () =>
+      json({ success: true, data: { ...SITE, contactChecks: { phone: false, email: false } } });
+    open('/report?place=48.71,21.2');
+    await user.click(await screen.findByRole('radio', { name: /Skládka alebo odpad/ }));
+    const phone = screen.getByRole('textbox', { name: 'Telefón (nepovinné)' }) as HTMLInputElement;
+    expect(phone.maxLength).toBe(60);
+    await user.type(phone, 'cez susedu');
+    expect((screen.getByRole('textbox', { name: 'E-mail (nepovinné)' }) as HTMLInputElement).maxLength).toBe(254);
+    await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
+    await user.click(send());
+    expect(await screen.findByRole('heading', { name: 'Hlásenie č. 12' })).toBeTruthy();
+    const body = callsTo('/reports')[0][1]?.body as FormData;
+    expect(Object.fromEntries(body)).toMatchObject({ phone: 'cez susedu', email: '' });
+  });
+
   it('repeats a failed attempt under the same number, so the office gets it once', async () => {
     const user = userEvent.setup();
     answers['POST /reports'] = () => {

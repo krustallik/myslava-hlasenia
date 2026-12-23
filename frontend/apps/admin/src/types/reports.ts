@@ -1,5 +1,6 @@
 import type { Position } from '@shared/map/area';
 import type { ReportKind, ReportStatus } from '@shared/reportNames';
+import type { MailState } from './settings';
 
 /** What the list, the map and the exported file have in common. Empty means everything. */
 export interface ReportFilters {
@@ -110,11 +111,5 @@ export interface DashboardOverview {
   lampMonth: number;
   disorderMonth: number;
   recent: ReportRow[];
-}
-
-export interface RetentionSetting {
-  days: number;
-  min: number;
-  max: number;
-  limitDays: number;
+  mail: MailState['state'];
 }

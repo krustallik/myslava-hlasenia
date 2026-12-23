@@ -65,7 +65,7 @@ export function AdminStreetLightDetailPage() {
           <Link to={adminPath(`street-lights?view=map&lamp=${point.id}`)} className={styles.buttonSecondary}>
             Ukázať na mape
           </Link>
-          <Link to={adminPath(`reports?lamp=${point.id}&status=all`)} className={styles.buttonSecondary}>
+          <Link to={adminPath(`reports?lamp=${point.id}&status=all&view=list`)} className={styles.buttonSecondary}>
             Hlásenia lampy
           </Link>
           <Link to={adminPath('street-lights', point.id, 'edit')} className={styles.buttonSecondary}>

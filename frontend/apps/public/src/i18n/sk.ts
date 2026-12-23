@@ -169,7 +169,7 @@ export const sk = {
       ['Kto za ne zodpovedá', 'Prevádzkovateľom je Mestská časť Košice-Myslava. Kontakt je na začiatku tejto stránky.'],
       [
         'Čo a prečo zbierame',
-        'Telefón, e-mail, meno (ak ho uvediete), opis, fotografie a miesto. Potrebujeme ich iba na vybavenie hlásenia: na e-mail vám príde potvrdenie s odkazom na hlásenie a správa, keď ho uzavrieme. Právnym základom je váš súhlas podľa čl. 6 ods. 1 písm. a) GDPR. Súhlas je dobrovoľný, bez neho však hlásenie cez túto stránku neprijmeme.',
+        'Telefón, e-mail a meno (ak ich uvediete), opis, fotografie a miesto. Potrebujeme ich iba na vybavenie hlásenia: na e-mail vám príde potvrdenie s odkazom na hlásenie a správa, keď ho uzavrieme. Právnym základom je váš súhlas podľa čl. 6 ods. 1 písm. a) GDPR. Súhlas je dobrovoľný, bez neho však hlásenie cez túto stránku neprijmeme.',
       ],
       [
         'Kto ich uvidí',

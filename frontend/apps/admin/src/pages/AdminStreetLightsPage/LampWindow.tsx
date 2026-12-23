@@ -40,7 +40,7 @@ export function LampWindow({ map, lamp, reason, onClose }: Props) {
       </p>
       <ul className={styles.links}>
         <li>
-          <Link to={adminPath(`reports?lamp=${id}&status=all`)}>Hlásenia lampy</Link>
+          <Link to={adminPath(`reports?lamp=${id}&status=all&view=list`)}>Hlásenia lampy</Link>
         </li>
         <li>
           <Link to={adminPath('street-lights', id, 'edit')}>Upraviť alebo presunúť</Link>

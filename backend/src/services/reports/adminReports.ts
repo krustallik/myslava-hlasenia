@@ -2,7 +2,7 @@ import { pool } from '../../db/pool.js';
 import { isEmail } from '../../domain/reportInput.js';
 import { AppError } from '../../utils/AppError.js';
 import { clampInteger, parseRecordId } from '../../utils/requestNumbers.js';
-import { MAILBOX_IS_SET_UP } from '../emails/mailerState.js';
+import { getMailState, MAILBOX_IS_SET_UP } from '../emails/mailerState.js';
 import { buildReportFilter } from './adminReportFilters.js';
 
 const LIST_COLUMNS = `
@@ -101,7 +101,8 @@ export async function getReportPhoto(id: number, photoId: string, thumbnail: boo
 }
 
 export async function getOverview() {
-  const [counts, recent] = await Promise.all([
+  const [mail, counts, recent] = await Promise.all([
+    getMailState(),
     pool.query(
       `SELECT (SELECT COUNT(*)::integer FROM light_points) AS lamps,
               COUNT(*) FILTER (WHERE status = 'new')::integer AS "newReports",
@@ -113,5 +114,5 @@ export async function getOverview() {
     ),
     pool.query(`SELECT ${LIST_COLUMNS} FROM reports r ORDER BY r.id DESC LIMIT 8`),
   ]);
-  return { ...counts.rows[0], recent: recent.rows };
+  return { ...counts.rows[0], recent: recent.rows, mail: mail.state };
 }

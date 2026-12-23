@@ -101,6 +101,14 @@ describe('AdminReportPage', () => {
     expect(await screen.findByRole('img', { name: 'Zväčšiť fotografiu 1' })).toBeTruthy();
   });
 
+  it('makes no link of the words that stand in place of a contact when nobody checks it', async () => {
+    loads({ contactPhone: 'cez susedu', contactEmail: 'nemám' });
+    renderPage();
+    expect(await screen.findByText('cez susedu')).toBeTruthy();
+    expect(screen.getByText('nemám')).toBeTruthy();
+    expect(document.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull();
+  });
+
   it('never lets the office change what the resident reported', async () => {
     renderPage();
     await screen.findByText('Pohovka pri ceste');
@@ -330,7 +338,7 @@ describe('AdminReportPage', () => {
     renderPage();
     expect((await screen.findByRole('link', { name: 'L-3' })).getAttribute('href')).toBe('/street-lights/3');
     expect(screen.getByRole('link', { name: /ďalšie nevybavené hlásenia: 2/ }).getAttribute('href')).toBe(
-      '/reports?lamp=3',
+      '/reports?lamp=3&view=list',
     );
     expect(screen.queryByRole('checkbox')).toBeNull();
   });

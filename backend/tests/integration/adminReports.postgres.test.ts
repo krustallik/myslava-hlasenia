@@ -38,8 +38,10 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
       ['DELETE', `/reports/${id}`],
       ['GET', `/reports/${id}/personal-data`],
       ['DELETE', `/reports/${id}/personal-data`],
-      ['GET', '/settings/retention'],
+      ['GET', '/settings'],
       ['PUT', '/settings/retention'],
+      ['PUT', '/settings/contact-checks'],
+      ['PUT', '/settings/preferences'],
       ['GET', '/street-lights/map'],
     ]) {
       expect((await fetch(`${baseUrl}/api/admin${path}`, { method })).status, `${method} ${path}`).toBe(401);
@@ -328,7 +330,7 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
   it('lose personal data by themselves after the time the office has set', async () => {
     await startApi();
     const { send } = await signedIn();
-    expect(await dataOf(await send('GET', '/settings/retention'))).toEqual({
+    expect((await dataOf(await send('GET', '/settings'))).retention).toEqual({
       days: 730,
       min: 30,
       max: 730,

@@ -35,7 +35,11 @@ export const MINE = {
 };
 /** The secret of the page of the sender, as the server makes it. */
 export const TOKEN = 'made-by-the-server';
-export const SITE = { area: AREA, retention: { days: 730, limitDays: 730 } };
+export const SITE = {
+  area: AREA,
+  retention: { days: 730, limitDays: 730 },
+  contactChecks: { phone: true, email: true },
+};
 
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

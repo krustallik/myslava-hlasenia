@@ -442,6 +442,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         changes,
         personalData,
         letters,
+        settings,
       ] = await Promise.all([
         import('../../src/db/pool.js'),
         import('../../src/services/lightPoints.service.js'),
@@ -456,6 +457,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         import('../../src/services/reports/changeReport.js'),
         import('../../src/services/reports/personalData.js'),
         import('../../src/services/emails/mailer.js'),
+        import('../../src/services/appSettings.service.js'),
       ]);
       runtimePool = pool;
       const inventoryNumber = `PF-RUNTIME-${process.pid}-${Date.now()}`;
@@ -588,8 +590,12 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         site: 'https://hlasenia.example.test',
       });
       expect(await mailer.work()).toBeNull();
+      const checks = await settings.setContactChecks({ phone: false, email: true });
+      expect(await accounts.savePreferences(firstAdminId!, { hidden: ['import'] })).toMatchObject({
+        hidden: ['import'],
+      });
       const { number } = await submitting.submitReport(
-        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) })),
+        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) }), checks),
         [await phonePhoto(200, 100)],
       );
       const report = await reports.getReport(number);

@@ -3,6 +3,7 @@ import type L from 'leaflet';
 import { Link } from 'react-router-dom';
 import { MAIN_BUTTON, MapPopup } from '@shared/map/MapPopup';
 import { categoryOf } from '@shared/reportNames';
+import { EmailLink, PhoneLink } from '@admin/components/ContactLinks/ContactLinks';
 import { ReportPhotoImage } from '@admin/components/ReportPhoto/ReportPhoto';
 import { StatusBadge } from '@admin/components/StatusBadge/StatusBadge';
 import { adminPath } from '@admin/config/adminRoutes';
@@ -48,9 +49,9 @@ function OneReport({ point }: { point: ReportPoint }) {
           {(data.contactPhone || data.contactEmail) && (
             <p className={styles.words}>
               {data.contactName && <>{data.contactName}, </>}
-              {data.contactPhone && <a href={`tel:${data.contactPhone}`}>{data.contactPhone}</a>}
+              {data.contactPhone && <PhoneLink phone={data.contactPhone} />}
               {data.contactPhone && data.contactEmail && ', '}
-              {data.contactEmail && <a href={`mailto:${data.contactEmail}`}>{data.contactEmail}</a>}
+              {data.contactEmail && <EmailLink email={data.contactEmail} />}
             </p>
           )}
           {data.publicNote && (

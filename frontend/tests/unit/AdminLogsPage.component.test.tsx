@@ -79,6 +79,15 @@ describe('AdminLogsPage', () => {
           admin_username: 'op',
         },
         {
+          id: 6,
+          action: 'contact_checks_changed',
+          entity_type: 'app_setting',
+          entity_id: null,
+          details: null,
+          created_at: '2026-10-30T09:40:00Z',
+          admin_username: 'op',
+        },
+        {
           id: 3,
           action: 'logout',
           entity_type: 'unknown',
@@ -99,7 +108,8 @@ describe('AdminLogsPage', () => {
     expect(screen.getByText('future_action')).toBeTruthy();
     expect(screen.getByText('Účet #3')).toBeTruthy();
     expect(screen.getByText('Účet former.operator').closest('tr')?.textContent).toContain('Zmazanie účtu');
-    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getByText('Zmena kontroly telefónu a e-mailu')).toBeTruthy();
+    expect(screen.getAllByText('—')).toHaveLength(2);
     api.getInventoryAuditLogs.mockResolvedValueOnce({
       items: [
         {
