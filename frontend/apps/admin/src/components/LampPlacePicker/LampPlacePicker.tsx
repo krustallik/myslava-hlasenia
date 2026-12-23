@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type L from 'leaflet';
 import { useOutletContext } from 'react-router-dom';
-import { isInArea, type Position } from '@shared/map/area';
+import { isNearArea, type Position } from '@shared/map/area';
 import { BaseMap } from '@shared/map/BaseMap';
 import { useHighlight, useMarkers } from '@shared/map/useMarkers';
 import type { AdminTheme } from '@admin/hooks/useAdminTheme';
@@ -11,6 +11,8 @@ import styles from './LampPlacePicker.module.css';
 
 const LABELS = { zoomIn: 'Priblížiť', zoomOut: 'Oddialiť' };
 const nothing = () => undefined;
+/** The server decides in the end (backend/src/domain/lampRules.ts). */
+const MAX_METRES_OUTSIDE = 100;
 
 /** Shows the typed coordinates on a map, and a click there fills them in. */
 export function LampPlacePicker({ place, onPick }: { place: Position | null; onPick: (place: Position) => void }) {
@@ -38,7 +40,7 @@ export function LampPlacePicker({ place, onPick }: { place: Position | null; onP
     };
   }, [map, onPick]);
 
-  const outside = area && shown && !isInArea(area, shown);
+  const outside = area && shown && !isNearArea(area, shown, MAX_METRES_OUTSIDE);
   return (
     <div>
       <p className={shared.muted}>Polohu môžete vybrať aj kliknutím na mapu.</p>

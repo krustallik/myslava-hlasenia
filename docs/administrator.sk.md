@@ -77,7 +77,7 @@ Svetelný bod je lampa: číslo stožiara a súradnice. Čo nie je v zozname, ni
 | Nové | lampa sa pridá |
 | Na aktualizáciu | lampa už existuje na inom mieste. Presunie sa, len ak zapnete aktualizáciu |
 | Nezmenené | lampa už existuje na tom istom mieste |
-| Preskočené | riadok sa opakuje alebo nemá skutočné číslo |
+| Preskočené | riadok sa opakuje, nemá skutočné číslo alebo lampa stojí viac ako 100 m za hranicou Myslavy |
 | Chyby | riadok sa nedá použiť, dôvod je pri ňom. Ostatné riadky to neovplyvní |
 
 Import nikdy nič nemaže. Súbor môže mať najviac 16 MB a 50 000 riadkov.
