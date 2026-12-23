@@ -42,10 +42,11 @@ describe('the area of Myslava', () => {
   });
 
   it('decides fast enough for a list of the whole city', () => {
-    const started = performance.now();
+    // Time of the processor, not of the clock: other programs on the computer must not decide the result.
+    const started = process.cpuUsage();
     // Every place is behind the border, but not far from it.
     for (let i = 0; i < 50_000; i += 1) isNearArea({ latitude: 48.7 + (i % 100) / 50_000, longitude: 21.1785 }, 100);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(2000);
   });
 
   it.each([1, 20, 90, 110, 5000])('knows that a place is %d metres behind the border', (metres) => {

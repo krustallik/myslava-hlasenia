@@ -12,6 +12,7 @@
 | Photographs | In the database, re-encoded | Files on a disk | One copy holds everything, and deleting a report deletes them. Re-encoding removes the position and the device |
 | Two administrators at once | The later one is told and sees the new state | The last one wins | Nobody loses a note |
 | Two sites | Two applications on two addresses | One with a hidden part | Residents do not get the code or the cookie of the administration |
+| Oldest browsers | From the autumn of 2022 | The choice of the build tool | The tool leaves out more of them with every big version, and an older iPhone would get the page of a computer |
 | Lamps behind the border | Taken up to 100 m from it | Only lamps inside | The lighting of a road goes on a little behind the border, and a measured place is not exact |
 | Import | Recognises the format, asks only when unsure | A fixed template | An official should not have to rewrite a file |
 | Database access | SQL by hand | ORM | Spatial queries, locks and the import in one statement |
