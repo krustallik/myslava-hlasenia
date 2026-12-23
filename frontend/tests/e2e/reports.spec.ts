@@ -185,6 +185,19 @@ test('the map shows where the device is, once its owner agrees', async ({ page, 
   await expect(question).toHaveCount(0);
 });
 
+test('the cross of a window on the map only closes it and marks no place under it', async ({ page }) => {
+  await openMap(page, '/map?layer=disorder');
+  const cross = mapOf(page).getByRole('button', { name: 'Zavrieť' });
+  for (const close of [() => cross.click(), () => cross.tap(), () => cross.press('Enter')]) {
+    await mapOf(page).click();
+    await expect(window(page, 'Je neporiadok tu?')).toBeVisible();
+    await close();
+    // The map answers a click only when it can no longer become a double click.
+    await page.waitForTimeout(600);
+    await expect(mapOf(page).getByRole('dialog')).toHaveCount(0);
+  }
+});
+
 test('a place can be chosen by moving the map, but not outside Myslava', async ({ page }) => {
   await openMap(page, '/map?layer=disorder');
   await page.getByRole('button', { name: 'Nahlásiť neporiadok' }).click();

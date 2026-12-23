@@ -86,6 +86,19 @@ describe('the disorders on the map', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
+  it('keeps a click inside the window from the map, which would take it for the next place', async () => {
+    const user = userEvent.setup();
+    open('/map?layer=disorder');
+    await screen.findByText('1 hlásenie');
+    clickMap();
+    const window = await screen.findByRole('dialog', { name: 'Je neporiadok tu?' });
+    const reached = vi.fn();
+    map().addEventListener('click', reached);
+    await user.click(within(window).getByRole('button', { name: 'Zavrieť' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(reached).not.toHaveBeenCalled();
+  });
+
   it('takes no report from a place outside Myslava', async () => {
     open('/map?layer=disorder');
     await screen.findByText('1 hlásenie');
