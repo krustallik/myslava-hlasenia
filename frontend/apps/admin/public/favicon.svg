@@ -1,6 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#1e5a8a"/>
-  <path d="M11 27V9a4 4 0 0 1 4-4h5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M17 9h8l-1.5-3.5h-5z" fill="#fff"/>
-  <path d="M17.5 11.5h7L28 21H14z" fill="#ffd966"/>
+  <!-- After the arms of Myslava: silver grapes on red above a golden hill. A drawing of our own, not the arms. -->
+  <clipPath id="card"><rect width="32" height="32" rx="7"/></clipPath>
+  <g clip-path="url(#card)">
+    <path d="M0 0h32v32H0z" fill="#c8102e"/>
+    <ellipse cx="16" cy="35" rx="22" ry="9" fill="#ffd200"/>
+  </g>
+  <path d="M16 9.5C16 6 18 4 21.5 4" fill="none" stroke="#ffd200" stroke-width="2" stroke-linecap="round"/>
+  <path d="M16 8.5c-3 0-5.5-1.5-6-4.5 3.5-.5 6 1 6 4.5z" fill="#ffd200"/>
+  <g fill="#fff">
+    <circle cx="10.2" cy="12" r="2.9"/>
+    <circle cx="16" cy="12" r="2.9"/>
+    <circle cx="21.8" cy="12" r="2.9"/>
+    <circle cx="13.1" cy="17" r="2.9"/>
+    <circle cx="18.9" cy="17" r="2.9"/>
+    <circle cx="16" cy="22" r="2.9"/>
+  </g>
 </svg>
