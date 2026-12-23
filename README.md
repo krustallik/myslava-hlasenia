@@ -4,6 +4,8 @@ Residents of Košice-Myslava show a place on the map and report a street lamp th
 car, a dump, a fallen tree. The local office handles the reports in its own administration. Everything is stored in one own
 database and nothing is sent to any other system.
 
+**Not in operation yet.** It is being tested; the office does not read reports from it. Until it starts, contact the office directly.
+
 *Slovensky: obyvateľ ukáže na mape lampu alebo miesto s neporiadkom, pridá fotografiu a kontakt a odošle hlásenie. Miestny
 úrad ho vybaví v administrácii. Návod je v [docs/administrator.sk.md](docs/administrator.sk.md).*
 
