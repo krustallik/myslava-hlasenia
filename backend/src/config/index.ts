@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import { parseTrustedProxyCidrs } from '../security/clientAddress.js';
 import { port, required, secret, type Env } from './env.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const DEFAULT_JWT_SECRET = 'dev-only-change-in-production';
 
