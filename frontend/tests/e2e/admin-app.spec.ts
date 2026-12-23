@@ -1,8 +1,24 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const ADMIN_ORIGIN = 'http://127.0.0.1:5174';
+/** For the tests that stand in for the whole server. */
+const SYNTHETIC_ADMIN = {
+  id: 1,
+  username: 'synthetic-admin',
+  fullName: 'Synthetic Admin',
+  isMain: true,
+  preferences: { hidden: [], reportsView: 'list', lampsView: 'list' },
+};
+
+async function signIn(page: Page, path: string, username = 'e2e-synthetic-admin', password = 'e2e-synthetic-password') {
+  await page.goto(`${ADMIN_ORIGIN}${path}`);
+  await page.getByLabel('Používateľské meno').fill(username);
+  await page.getByLabel('Heslo').fill(password);
+  await page.getByRole('button', { name: 'Prihlásiť sa' }).click();
+}
 
 test('real admin auth protects inventory and executes import history and export against disposable PostGIS', async ({
   page,
@@ -105,11 +121,8 @@ test('an administrator stays signed in when the pages are opened after the short
   page,
   context,
 }) => {
-  await page.goto(`${ADMIN_ORIGIN}/street-lights/1`);
-  await page.getByLabel('Používateľské meno').fill('e2e-synthetic-admin');
-  await page.getByLabel('Heslo').fill('e2e-synthetic-password');
-  await page.getByRole('button', { name: 'Prihlásiť sa' }).click();
-  const lamp = (tab: typeof page) => tab.getByRole('heading', { name: 'Svetelný bod E2E-SEED-1' });
+  await signIn(page, '/street-lights/1');
+  const lamp = (tab: Page) => tab.getByRole('heading', { name: 'Svetelný bod E2E-SEED-1' });
   await expect(lamp(page)).toBeVisible();
 
   await context.clearCookies({ name: 'access_token' });
@@ -123,14 +136,48 @@ test('an administrator stays signed in when the pages are opened after the short
   for (const tab of tabs) await expect(lamp(tab)).toBeVisible();
 });
 
+test('one click on the map of the office adds a lamp for the residents, and its page deletes it', async ({ page }) => {
+  const publicNumbers = () =>
+    page.evaluate(async () => {
+      const { data } = await (await fetch('/api/lamps')).json();
+      return data.map(({ number }: { number: string }) => number);
+    });
+  await signIn(page, '/street-lights');
+  await page.getByRole('link', { name: 'Nová lampa' }).click();
+  const map = page.getByRole('region', { name: 'Mapa svetelných bodov' });
+  await expect(map.getByRole('button', { name: /^Lampa E2E-|^2$/ }).first()).toBeVisible();
+  await map.click({ position: { x: 640, y: 300 } });
+  const question = map.getByRole('dialog', { name: 'Nová lampa' });
+  const number = question.getByRole('textbox', { name: 'Číslo stožiara' });
+  await expect(number).toBeFocused();
+  await number.fill('E2E-SEED-1');
+  await question.getByRole('button', { name: 'Pridať lampu' }).click();
+  await expect(question.getByRole('alert')).toHaveText('Číslo stožiara E2E-SEED-1 už v evidencii existuje');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(number).toHaveValue('E2E-SEED-1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await number.fill('E2E-MAP-1');
+  await page.keyboard.press('Enter');
+  const added = map.getByRole('dialog', { name: 'Lampa E2E-MAP-1' });
+  await expect(added.getByRole('status')).toContainText('Lampa je pridaná');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await added.getByRole('link', { name: 'Detail' }).click();
+  const detail = page.url();
+  await page.goto('/map');
+  expect(await publicNumbers()).toContain('E2E-MAP-1');
+
+  await page.goto(detail);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Zmazať' }).click();
+  await expect(page.getByRole('heading', { name: /^Svetelné body/ })).toBeVisible();
+  await page.goto('/map');
+  expect(await publicNumbers()).not.toContain('E2E-MAP-1');
+});
+
 test('the first administrator adds an account, gives it a new password and deletes it', async ({ page, browser }) => {
-  const signIn = async (target: typeof page, username: string, password: string) => {
-    await target.goto(`${ADMIN_ORIGIN}/login`);
-    await target.getByLabel('Používateľské meno').fill(username);
-    await target.getByLabel('Heslo').fill(password);
-    await target.getByRole('button', { name: 'Prihlásiť sa' }).click();
-  };
-  await signIn(page, 'e2e-synthetic-admin', 'e2e-synthetic-password');
+  await signIn(page, '/login');
   await page.getByRole('link', { name: 'Administrátori' }).click();
   await expect(page.getByRole('row')).toHaveCount(2);
 
@@ -142,7 +189,7 @@ test('the first administrator adds an account, gives it a new password and delet
   await expect(page.getByRole('status')).toHaveText('Účet e2e-second-admin bol vytvorený.');
 
   const other = await (await browser.newContext()).newPage();
-  await signIn(other, 'e2e-second-admin', 'e2e-second-password');
+  await signIn(other, '/login', 'e2e-second-admin', 'e2e-second-password');
   await other.getByRole('link', { name: 'Administrátori' }).click();
   await expect(other.getByText('Heslá mení a účty maže prvý administrátor.')).toBeVisible();
   await expect(other.getByRole('table')).toHaveCount(0);
@@ -192,7 +239,7 @@ test('admin inventory pages and searches on the server with 50,000 lamps', async
       await route.fulfill({
         json: {
           success: true,
-          data: { id: 1, username: 'synthetic-admin', fullName: 'Synthetic Admin', isMain: true },
+          data: SYNTHETIC_ADMIN,
         },
       });
       return;
@@ -240,7 +287,7 @@ test('the longest allowed lamp number does not widen the lamp page on a phone', 
       json: {
         success: true,
         data: isAccount
-          ? { id: 1, username: 'synthetic-admin', fullName: 'Synthetic Admin', isMain: true }
+          ? SYNTHETIC_ADMIN
           : {
               id: 7,
               inventory_number: 'x'.repeat(200),

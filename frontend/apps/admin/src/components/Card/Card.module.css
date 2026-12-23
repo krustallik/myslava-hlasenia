@@ -1,0 +1,16 @@
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  align-content: start;
+}
+.card h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.card p {
+  margin: 0;
+}
+.wide {
+  grid-column: 1 / -1;
+}

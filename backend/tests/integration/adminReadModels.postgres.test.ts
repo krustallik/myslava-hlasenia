@@ -85,8 +85,8 @@ describe.skipIf(!databaseTestsEnabled)('what the admin panel reads from PostgreS
     for (const age of ['1 hour', '23 hours 59 minutes', '24 hours 1 minute', '6 days 23 hours']) {
       await report(lamp.busy, age);
     }
-    for (const age of ['7 days 1 minute', '29 days 23 hours']) await report(lamp.busy, age);
-    for (const age of ['40 days', '30 days 1 minute', '-1 hour']) await report(lamp.old, age);
+    for (const age of ['7 days 1 minute', '27 days 23 hours']) await report(lamp.busy, age);
+    for (const age of ['40 days', '1 month 1 minute', '-1 hour']) await report(lamp.old, age);
     for (const age of ['2 hours', '3 hours']) await report(lamp.recent, age);
     const list = (query: ListStreetLightsQuery) => listStreetLights({ search: tag, ...query });
     const counts = async (period: ListStreetLightsQuery['period']) => {
@@ -97,10 +97,10 @@ describe.skipIf(!databaseTestsEnabled)('what the admin panel reads from PostgreS
       );
     };
     // A report dated in the future (a wrong clock) counts as recent instead of disappearing.
-    expect(await counts('24h')).toEqual({ busy: 2, recent: 2, old: 1 });
-    expect(await counts('7d')).toEqual({ busy: 4, recent: 2, old: 1 });
-    expect(await counts('30d')).toEqual({ busy: 6, recent: 2, old: 1 });
-    expect(await counts('90d')).toEqual({ busy: 6, recent: 2, old: 3 });
+    expect(await counts('day')).toEqual({ busy: 2, recent: 2, old: 1 });
+    expect(await counts('week')).toEqual({ busy: 4, recent: 2, old: 1 });
+    expect(await counts('month')).toEqual({ busy: 6, recent: 2, old: 1 });
+    expect(await counts('half-year')).toEqual({ busy: 6, recent: 2, old: 3 });
     expect(await counts('all')).toEqual({ busy: 6, recent: 2, old: 3 });
 
     const ranked = await list({ sortBy: 'report_count', sortOrder: 'desc' });

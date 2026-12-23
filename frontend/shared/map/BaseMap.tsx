@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import type { Area, Position } from './area';
 import { mapTiles } from './mapTiles';
+import './leaflet.css';
 import styles from './BaseMap.module.css';
 
 export interface MapView {

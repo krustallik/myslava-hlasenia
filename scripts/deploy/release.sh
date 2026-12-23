@@ -42,5 +42,6 @@ compose run --rm migrations
 as_database_admin "-f /production-sql/grant-application-roles.sql"
 compose up -d --wait --remove-orphans backend web
 compose up -d backup
+if grep -q '^SMTP_HOST=.' "$env_file"; then compose up -d mailer; fi
 docker image prune -f --filter label=org.myslava.application >/dev/null
 echo "Running: $(git rev-parse --short HEAD)"

@@ -4,7 +4,6 @@ import type { ReportStatus } from '../../domain/reportRules.js';
 export type ReportAction =
   | 'submitted'
   | 'status_changed'
-  | 'category_changed'
   | 'public_note_changed'
   | 'description_published'
   | 'description_hidden'

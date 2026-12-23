@@ -27,8 +27,8 @@ export const en: Messages = {
     layers: 'What to show',
     lampLayer: 'Lights',
     disorderLayer: 'Disorder',
-    lampIntro: 'Choose the lamp on the map that is dark or damaged.',
-    disorderIntro: 'Do you see a badly parked car, waste or a fallen tree?',
+    lampIntro: 'Click the lamp that is dark or damaged.',
+    disorderIntro: 'Click the place where you see a badly parked car, waste or a fallen tree.',
     reportDisorder: 'Report disorder',
     lamp: 'Lamp',
     reportedLamp: 'Lamp already reported',
@@ -44,12 +44,24 @@ export const en: Messages = {
     solvedOn: (date) => `solved ${date}`,
     officeSays: 'The office says',
     photo: (index) => `Photograph ${index}`,
+    hereTitle: 'Is the disorder here?',
+    hereHint: 'If not, click the right place on the map.',
+    outsideTitle: 'This place is outside Myslava',
+    outsideHint: 'We take reports only from the marked area.',
     pickTitle: 'Where is it?',
-    pickHint: 'Move the map or tap it so that the tip of the pin points to the exact place.',
+    pickHint: 'Move the map or click it so that the tip of the pin points to the exact place.',
     pickOutside: 'This place is outside Myslava. Move the pin inside the marked area.',
     pickConfirm: 'Continue',
     cancel: 'Cancel',
     myLocation: 'My location',
+    locationQuestion: {
+      title: 'Show where you are on the map?',
+      reason:
+        'If you are standing next to the lamp or the disorder you want to report, you will see at once where it is on the map. The browser will ask you for the permission too.',
+      promise: 'We do not store your position or send it to the office.',
+      yes: 'Allow the position',
+      no: 'Not now',
+    },
     location: {
       requesting: 'Finding your location…',
       denied: 'Location is not allowed. Find the place on the map.',
@@ -59,9 +71,7 @@ export const en: Messages = {
       outside: 'You are outside Myslava now.',
     },
     dataFailed: 'The data could not be loaded.',
-    mapFailed: 'The picture of the map did not load. You can choose a lamp by the number on its pole.',
-    lampSearch: 'Number of the lamp',
-    lampSearchCount: (count) => `Lamps found: ${count}`,
+    mapFailed: 'The picture of the map did not load. Try to load the page again.',
   },
 
   form: {
@@ -72,7 +82,10 @@ export const en: Messages = {
     changePlace: 'Change the place',
     what: 'What happened?',
     description: 'Description',
-    descriptionHint: 'For example near which house or since when. Do not write names or other personal data here.',
+    descriptionHint: {
+      lamp: 'Write what is wrong with the lamp. Do not write names or other personal data here.',
+      disorder: 'For example near which house or since when. Do not write names or other personal data here.',
+    },
     optional: 'optional',
     photos: 'Photographs',
     photosHint: 'At most 5. We remove the data about the place and the phone from them.',
@@ -115,6 +128,8 @@ export const en: Messages = {
     title: (number) => `Report no. ${number}`,
     thanks: 'Thank you, we have received your report.',
     duplicate: 'The report arrived with the previous attempt, so changes made after it are not included.',
+    linkEmailed: (email) =>
+      `We have sent a link to ${email}. Through it you can follow how the report goes on. When we close it, we will write to you again. If you cannot see the message, look into the spam folder too.`,
     linkTitle: 'Save the link to this page',
     linkHint: 'Only this link lets you see how the report continues and delete your data. Do not send it to anybody.',
     copy: 'Copy the link',
@@ -150,11 +165,11 @@ export const en: Messages = {
       ],
       [
         'What we collect and why',
-        'Phone, e-mail, name (if you give it), description, photographs and the place. We need them only to deal with the report. The legal basis is your consent under Article 6(1)(a) of the GDPR. The consent is voluntary, but without it we cannot take a report through this site.',
+        'Phone, e-mail and name (if you give them), description, photographs and the place. We need them only to deal with the report: you get an e-mail with a link to the report, and another one when we close it. The legal basis is your consent under Article 6(1)(a) of the GDPR. The consent is voluntary, but without it we cannot take a report through this site.',
       ],
       [
         'Who sees it',
-        'The staff of the local office who deal with the reports, and the administrator of the server. We send it to nobody else and make no automated decisions with it.',
+        'The staff of the local office who deal with the reports, and the administrator of the server. Messages to you are delivered by the provider of the mailbox they leave from. We send the data to nobody else and make no automated decisions with it.',
       ],
       [
         'What is public',
@@ -170,7 +185,7 @@ export const en: Messages = {
       ],
       [
         'Technical data',
-        'The site uses no tracking cookies. The browser remembers the language, the look and an unfinished report until you close the tab. The picture of the map comes from the servers of OpenStreetMap, which see your IP address. Our server remembers the IP address for a short time as protection against abuse.',
+        'The site uses no tracking cookies; we only count how many times a day somebody opened it, not who. The browser remembers the language, the look and an unfinished report until you close the tab. If you allow the position, only your browser shows it on the map; it is not sent to us. The picture of the map comes from the servers of OpenStreetMap, which see your IP address. Our server remembers the IP address for a short time as protection against abuse.',
       ],
     ],
   },

@@ -1,16 +1,18 @@
 import ui from '@/components/ui.module.css';
 import { usePreferences } from '@/i18n/Preferences';
+import type { ContactChecks } from '@/api/mapData';
 import type { Field, ReportValues } from './reportRules';
 import styles from './ReportForm.module.css';
 import { TextField } from './TextField';
 
 interface Props {
   values: ReportValues;
+  checks: ContactChecks;
   say: (field: Field) => string | undefined;
   onChange: (changed: Partial<ReportValues>) => void;
 }
 
-export function ContactFields({ values, say, onChange }: Props) {
+export function ContactFields({ values, checks, say, onChange }: Props) {
   const text = usePreferences().messages.form;
   const consentError = say('consent');
   return (
@@ -22,9 +24,10 @@ export function ContactFields({ values, say, onChange }: Props) {
         type="tel"
         autoComplete="tel"
         label={text.phone}
+        maxLength={60}
         value={values.phone}
         error={say('phone')}
-        required
+        required={checks.phone}
         onChange={(phone) => onChange({ phone })}
       />
       <TextField
@@ -32,9 +35,10 @@ export function ContactFields({ values, say, onChange }: Props) {
         type="email"
         autoComplete="email"
         label={text.email}
+        maxLength={254}
         value={values.email}
         error={say('email')}
-        required
+        required={checks.email}
         onChange={(email) => onChange({ email })}
       />
       <TextField

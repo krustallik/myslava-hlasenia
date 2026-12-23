@@ -41,8 +41,23 @@
   border-bottom-color: var(--color-border);
 }
 
+.map[data-window-only] :global(.leaflet-control-zoom) {
+  display: none;
+}
+
 .map :global(.leaflet-bar a.leaflet-disabled) {
   color: var(--color-muted);
+}
+
+.map :global(.leaflet-popup-content-wrapper),
+.map :global(.leaflet-popup-tip) {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.map :global(.leaflet-popup-content) {
+  margin: 0.875rem 1rem 1rem;
+  font: inherit;
 }
 
 .map :global(.leaflet-control-attribution) {

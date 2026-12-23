@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Closes both sites to everybody who has not opened a secret link, or opens them again.
-#   access-link.sh on      a new link; links and browsers from before stop working
+#   access-link.sh on      a new link; browsers and links from before, also those in letters, stop working
 #   access-link.sh show    prints the current links
 #   access-link.sh off     the sites are open to everybody
 set -euo pipefail
@@ -8,11 +8,14 @@ env_file="$(realpath "${ENV_FILE:-/srv/myslava/.env}")"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 setting() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
+compose() { docker compose --env-file "$env_file" -f docker-compose.production.yml "$@"; }
 save_key() {
   local others
   others="$(grep -v '^ACCESS_KEY=' "$env_file")"
   printf '%s\nACCESS_KEY=%s\n' "$others" "$1" > "$env_file"
-  docker compose --env-file "$env_file" -f docker-compose.production.yml up -d --wait --no-deps web
+  compose up -d --wait --no-deps web
+  # Letters contain the link.
+  if [[ -n "$(setting SMTP_HOST)" ]]; then compose up -d --no-deps mailer; fi
 }
 
 case "${1:-}" in

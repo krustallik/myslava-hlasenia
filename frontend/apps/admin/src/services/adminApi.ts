@@ -1,5 +1,6 @@
 import type {
   AdminAccount,
+  AdminPreferences,
   AdminStreetLightRow,
   AdminUser,
   ImportBatchHistoryPage,
@@ -8,6 +9,7 @@ import type {
   ImportColumnMapping,
   ImportConfirmResult,
   ImportPreview,
+  LampPoint,
   PaginatedAdminActivityLogs,
   PaginatedInventoryAuditLogs,
   PaginatedStreetLights,
@@ -21,8 +23,10 @@ import type {
   ReportPage,
   ReportPoint,
   ReportQuery,
-  RetentionSetting,
 } from '@admin/types/reports';
+import type { Period } from '@admin/config/periods';
+import type { ContactChecks, OfficeSettings, RetentionSetting } from '@admin/types/settings';
+import type { Statistics } from '@admin/types/statistics';
 import type { Area } from '@shared/map/area';
 import { buildQuery, http, jsonRequest, readBlob } from './adminHttp';
 import { downloadFile } from './downloadFile';
@@ -63,6 +67,7 @@ export const adminApi = {
       `/admin/street-lights${buildQuery({ ...params, reportedOnly: reportedOnly ? 'true' : undefined })}`,
       { signal },
     ),
+  listLampPoints: () => http.get<LampPoint[]>('/admin/street-lights/map'),
   getStreetLight: (id: number) => http.get<AdminStreetLightRow>(`/admin/street-lights/${id}`),
   createStreetLight: (lamp: LampFields) => http.post<AdminStreetLightRow>('/admin/street-lights', lampBody(lamp)),
   /** `updatedAt` is the state the change was based on; the server refuses to overwrite a newer one. */
@@ -88,7 +93,10 @@ export const adminApi = {
   getImportRows: (id: number, params: PageParams & { outcome?: string; cursor?: number } = {}) =>
     http.get<ImportBatchRowPage>(`/admin/street-lights/imports/${id}/rows${buildQuery({ ...params })}`),
 
-  getRetention: () => http.get<RetentionSetting>('/admin/settings/retention'),
+  getSettings: () => http.get<OfficeSettings>('/admin/settings'),
+  setContactChecks: (checks: ContactChecks) => http.put<ContactChecks>('/admin/settings/contact-checks', checks),
+  savePreferences: (preferences: AdminPreferences) =>
+    http.put<AdminPreferences>('/admin/settings/preferences', preferences),
   setRetention: (days: number) => http.put<RetentionSetting>('/admin/settings/retention', { days }),
 
   getActivityLogs: (params: PageParams = {}) =>
@@ -100,6 +108,8 @@ export const adminApi = {
 
   getArea: async (): Promise<Area> => (await http.get<{ area: Area }>('/site')).area,
   getDashboardOverview: () => http.get<DashboardOverview>('/admin/reports/overview'),
+  getStatistics: (period: Period, signal: AbortSignal) =>
+    http.get<Statistics>(`/admin/statistics${buildQuery({ period })}`, { signal }),
   // The filters may hold a name or an e-mail, so they travel in the body and never in an address.
   searchReports: (query: ReportQuery, signal?: AbortSignal) =>
     http.post<ReportPage>('/admin/reports/search', query, signal),
@@ -108,7 +118,9 @@ export const adminApi = {
   exportReports: (filters: ReportFilters) =>
     downloadFile('/admin/reports/export', 'hlasenia.csv', jsonRequest('POST', filters)),
   getReport: (id: number) => http.get<ReportDetail>(`/admin/reports/${id}`),
-  changeReport: (id: number, change: ReportChange) => http.patch<ReportDetail>(`/admin/reports/${id}`, change),
+  /** `version` is the state the change was based on; the server refuses to overwrite a newer one. */
+  changeReport: (id: number, change: ReportChange & { version: number }) =>
+    http.patch<ReportDetail>(`/admin/reports/${id}`, change),
   deleteReport: (id: number) => http.delete<null>(`/admin/reports/${id}`),
   getReportPhoto: (id: number, photoId: string, size: 'small' | 'full') =>
     readBlob(`/admin/reports/${id}/photos/${photoId}${size === 'small' ? '?size=small' : ''}`),

@@ -1,0 +1,62 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  width: 17.5rem;
+  max-width: 100%;
+  gap: 0.75rem;
+}
+
+.content h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/*
+ * On a small map the window scrolls; its title and the way out stay. Only then: Leaflet moves its windows by
+ * a transform, so without an own scrollbar they would stick to the edge of the map instead.
+ */
+:global(.leaflet-popup-scrolled) .head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+/* The same for the main button: what to do next is seen without scrolling. */
+:global(.leaflet-popup-scrolled) .mainButton {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 0 0 0.375rem var(--color-surface);
+}
+
+.close {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.625rem -0.75rem -0.5rem 0;
+  background: none;
+  border: 0;
+  border-radius: 0.5rem;
+  font-size: 1.625rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-hover-bg);
+}
+
+.close:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -2px;
+}

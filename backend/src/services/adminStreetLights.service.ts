@@ -1,11 +1,10 @@
 import { pool } from '../db/pool.js';
+import { isPeriod, PERIOD_INTERVALS, type Period } from '../domain/reportRules.js';
 import type { LightPointRow } from '../types/lightPoint.js';
 import { createLightPoint, deleteLightPoint, updateLightPoint } from './lightPoints.service.js';
 import { AppError } from '../utils/AppError.js';
 import { clampInteger, parseRecordId } from '../utils/requestNumbers.js';
 import { buildStreetLightFilters } from './adminStreetLightsFilters.js';
-
-export type ReportCountPeriod = 'all' | '24h' | '7d' | '30d' | '90d';
 
 export interface ListStreetLightsQuery {
   page?: number;
@@ -14,7 +13,7 @@ export interface ListStreetLightsQuery {
   sortBy?: 'id' | 'inventory_number' | 'created_at' | 'updated_at' | 'report_count' | 'last_report';
   sortOrder?: 'asc' | 'desc';
   /** Time window for the per-lamp report counts; "all" (default) counts every stored report. */
-  period?: ReportCountPeriod;
+  period?: Period;
   /** Only lamps with at least one report in the period, so the page count has no empty pages. */
   reportedOnly?: boolean;
 }
@@ -28,13 +27,6 @@ const SORT_COLUMNS: Record<string, string> = {
   last_report: 'last_report',
 };
 
-const PERIOD_SECONDS: Record<Exclude<ReportCountPeriod, 'all'>, number> = {
-  '24h': 86_400,
-  '7d': 604_800,
-  '30d': 2_592_000,
-  '90d': 7_776_000,
-};
-
 export async function listStreetLights(query: ListStreetLightsQuery) {
   const page = clampInteger(query.page, 1, 1_000_000, 1);
   const limit = clampInteger(query.limit, 1, 100, 20);
@@ -42,14 +34,12 @@ export async function listStreetLights(query: ListStreetLightsQuery) {
   const sortBy = query.sortBy && Object.hasOwn(SORT_COLUMNS, query.sortBy) ? SORT_COLUMNS[query.sortBy] : 'id';
   const sortOrder = query.sortOrder === 'desc' ? 'DESC' : 'ASC';
   const period = query.period ?? 'all';
-  if (period !== 'all' && !Object.hasOwn(PERIOD_SECONDS, period)) throw new AppError(400, 'Neplatné obdobie');
+  if (!isPeriod(period)) throw new AppError(400, 'Neplatné obdobie');
 
   const { where, params } = buildStreetLightFilters(query);
   const countParams = [...params];
-  const periodFilter =
-    period === 'all'
-      ? ''
-      : ` AND submitted_at >= NOW() - ($${params.push(PERIOD_SECONDS[period])}::integer * INTERVAL '1 second')`;
+  const interval = PERIOD_INTERVALS[period];
+  const periodFilter = interval ? ` AND submitted_at >= NOW() - $${params.push(interval)}::interval` : '';
   const pageParamIndex = params.length + 1;
   const reports = `${query.reportedOnly ? 'JOIN' : 'LEFT JOIN'} (
        SELECT light_point_id, COUNT(*)::integer AS report_count, MAX(submitted_at) AS last_report

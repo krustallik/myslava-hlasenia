@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../db/pool.js';
 import { inTransaction } from '../db/transaction.js';
 import { isAcceptablePassword, normalizeAdminAccount, type AdminAccountInput } from '../domain/adminAccountRules.js';
+import { readPreferences, type AdminPreferences } from '../domain/adminPreferences.js';
 import { AppError } from '../utils/AppError.js';
 
 export interface AdminActor {
@@ -87,4 +88,14 @@ export async function deleteAdmin(id: number, actor: AdminActor): Promise<void> 
     await client.query('DELETE FROM admins WHERE id = $1', [id]);
     await record(client, actor, 'admin_deleted', { id, username: account.username });
   });
+}
+
+export async function savePreferences(adminId: number, value: unknown): Promise<AdminPreferences> {
+  const preferences = readPreferences(value);
+  await pool.query(
+    `INSERT INTO admin_preferences (admin_id, value) VALUES ($1, $2::jsonb)
+     ON CONFLICT (admin_id) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [adminId, JSON.stringify(preferences)],
+  );
+  return preferences;
 }

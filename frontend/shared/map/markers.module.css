@@ -92,8 +92,22 @@
   font-weight: 700;
 }
 
-.ring {
-  fill: none;
-  stroke: #c62828;
-  stroke-width: 4;
+/* The tip is under the middle. */
+.pin {
+  display: block;
+  width: 36px;
+  height: 36px;
+  background: #c62828;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 50%);
+  transform: rotate(-45deg);
+}
+
+.pin::after {
+  position: absolute;
+  inset: 9px;
+  background: #fff;
+  border-radius: 50%;
+  content: '';
 }

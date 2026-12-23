@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { adminAccount } from './support/adminAccount';
 import { AdminAuthProvider } from '@admin/context/AdminAuthContext';
 import AdminApp from '@admin/App';
 
@@ -25,13 +26,14 @@ const { api } = vi.hoisted(() => ({
     importConfirm: vi.fn(),
     getImportStatus: vi.fn(),
     getImportRows: vi.fn(),
-    getRetention: vi.fn(),
     getArea: vi.fn(),
     getInventoryAuditLogs: vi.fn(),
     getActivityLogs: vi.fn(),
     getImportBatches: vi.fn(),
     searchReports: vi.fn(),
     getDashboardOverview: vi.fn(),
+    getStatistics: vi.fn(),
+    getSettings: vi.fn(),
   },
 }));
 
@@ -42,7 +44,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const admin = { id: 7, username: 'synthetic-admin', fullName: 'Synthetic Admin', isMain: true };
+const admin = adminAccount();
 const lightPointRow = {
   id: 31,
   inventory_number: 'SYNTHETIC-31',
@@ -133,7 +135,6 @@ beforeEach(() => {
     pagination: { page: 1, limit: 25, totalPages: 1 },
     summary: { toCreate: 1, toUpdate: 0, unchanged: 0, skipped: 0, errors: 0 },
   });
-  api.getRetention.mockResolvedValue({ days: 730, min: 30, max: 730, limitDays: 730 });
   api.getArea.mockResolvedValue(null);
   api.getActivityLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
   api.getInventoryAuditLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
@@ -146,7 +147,9 @@ beforeEach(() => {
     inProgress: 0,
     lampMonth: 0,
     disorderMonth: 0,
+    visitsMonth: 0,
     recent: [],
+    mail: 'off',
   });
 });
 
@@ -163,6 +166,30 @@ describe('separated admin application', () => {
     expect(api.me).toHaveBeenCalledTimes(1);
   });
 
+  it('has a page behind every link of the navigation', async () => {
+    const user = userEvent.setup();
+    // What the pages show is a matter of their own tests.
+    api.getStatistics.mockRejectedValue(new Error('Bez štatistiky'));
+    api.getSettings.mockRejectedValue(new Error('Bez nastavení'));
+    renderAdmin('/');
+    const links = within(await screen.findByRole('navigation')).getAllByRole('link');
+    const names = links.map((link) => link.textContent!);
+    expect(names).toEqual([
+      'Prehľad',
+      'Hlásenia',
+      'Svetelné body',
+      'Štatistika',
+      'Záznamy',
+      'Administrátori',
+      'Nastavenia',
+    ]);
+    for (const [index, link] of links.entries()) {
+      await user.click(link);
+      expect(link.getAttribute('aria-current')).toBe('page');
+      expect(await screen.findByRole('heading', { level: 1, name: new RegExp(`^${names[index]}`) })).toBeTruthy();
+    }
+  });
+
   it('bootstraps /me, redirects protected deep links to login, and returns after login', async () => {
     const user = userEvent.setup();
     api.me.mockResolvedValueOnce(null);
@@ -177,6 +204,27 @@ describe('separated admin application', () => {
     expect(await screen.findByRole('heading', { name: 'Svetelné body (1)' })).toBeTruthy();
     expect(api.login).toHaveBeenCalledWith('synthetic-admin', 'synthetic-password');
     expect(await screen.findByText('SYNTHETIC-31')).toBeTruthy();
+  });
+
+  it('returns after login to the same view with its filters', async () => {
+    api.me.mockResolvedValueOnce(null);
+    let url = '';
+    render(
+      <MemoryRouter initialEntries={['/logs?tab=activity&page=2']}>
+        <CurrentUrl
+          onChange={(next) => {
+            url = next;
+          }}
+        />
+        <AdminAuthProvider>
+          <AdminApp />
+        </AdminAuthProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.type(await screen.findByLabelText('Používateľské meno'), 'synthetic-admin');
+    await userEvent.type(screen.getByLabelText('Heslo'), 'synthetic-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Prihlásiť sa' }));
+    await waitFor(() => expect(url).toMatch(/^\/logs\?tab=activity/));
   });
 
   it('restores an existing session from the login URL to the canonical admin root', async () => {

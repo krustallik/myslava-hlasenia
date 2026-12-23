@@ -1,28 +1,41 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type L from 'leaflet';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import type { Position } from '@shared/map/area';
 import { BaseMap, type MapView } from '@shared/map/BaseMap';
-import { useHighlight, useMarkers, type MapPoint } from '@shared/map/useMarkers';
+import { ROOMY_WIDTH } from '@shared/map/MapPopup';
+import markers from '@shared/map/markers.module.css';
+import { useMarkers, type MapPoint } from '@shared/map/useMarkers';
+import { usePlaceClick } from '@shared/map/usePlaceClick';
+import { useViewMemory } from '@shared/map/useViewMemory';
 import { categoryOf, STATUS_NAMES, type Period } from '@shared/reportNames';
-import { getDisorders, getLamps, getSite, type Lamp } from '@/api/mapData';
+import { getDisorders, getLamps, getSite } from '@/api/mapData';
 import { SiteHeader } from '@/components/SiteHeader';
 import ui from '@/components/ui.module.css';
 import { useLoaded } from '@/hooks/useLoaded';
 import { usePageTitle, usePreferences } from '@/i18n/Preferences';
-import { DisorderCard } from './DisorderCard';
 import { DisorderPanel } from './DisorderPanel';
-import { LampCard } from './LampCard';
-import { LampPanel } from './LampPanel';
+import { DisorderWindow } from './DisorderWindow';
+import { LampWindow } from './LampWindow';
 import { LayerSwitch } from './LayerSwitch';
+import { Legend } from './Legend';
 import { LocationButton } from './LocationButton';
-import { PickPanel } from './PickPanel';
 import styles from './MapPage.module.css';
+import { NewPlaceWindow } from './NewPlaceWindow';
+import { PickPanel } from './PickPanel';
 
 const PERIODS: Period[] = ['month', 'half-year', 'year', 'all'];
+const LOCATION_BUTTON_HEIGHT = 56;
 const NO_POINTS: MapPoint[] = [];
+
+/** What the window above the map is about: a lamp or a disorder of the map, or a place somebody clicked. */
+type Subject = { id: MapPoint['id'] } | { place: Position };
 
 /** Coming back from the form shows the same part of the map. */
 let lastView: MapView | null = null;
+const remember = (view: MapView) => {
+  lastView = view;
+};
 
 export function MapPage() {
   const { locale, theme, messages, formatDate } = usePreferences();
@@ -40,7 +53,8 @@ export function MapPage() {
   const [map, setMap] = useState<L.Map | null>(null);
   // A few missing tiles are normal; this is false only when none of the last batch arrived.
   const [tilesArrive, setTilesArrive] = useState(true);
-  const [selectedId, setSelectedId] = useState<MapPoint['id'] | null>(null);
+  const [returning] = useState(() => lastView !== null);
+  const [subject, setSubject] = useState<Subject | null>(null);
 
   const points = useMemo<MapPoint[]>(() => {
     if (layer === 'lamp') {
@@ -62,33 +76,25 @@ export function MapPage() {
     }));
   }, [layer, lamps.data, disorders.data, locale, text, formatDate]);
 
+  const selectedId = subject && 'id' in subject ? subject.id : null;
+  const newPlace = subject && 'place' in subject ? subject.place : null;
   const lamp = layer === 'lamp' ? lamps.data?.find(({ id }) => id === selectedId) : undefined;
-  const disorder = layer === 'disorder' && !picking ? disorders.data?.find(({ id }) => id === selectedId) : undefined;
-  const selected = lamp ?? disorder ?? null;
-  const region = useRef<HTMLDivElement>(null);
+  const disorder = layer === 'disorder' ? disorders.data?.find(({ id }) => id === selectedId) : undefined;
 
-  const select = useCallback((id: MapPoint['id']) => setSelectedId(id), []);
+  const select = useCallback((id: MapPoint['id']) => setSubject({ id }), []);
+  const closeWindow = useCallback(() => setSubject(null), []);
   const ignore = useCallback(() => undefined, []);
   useMarkers(map, map ? points : NO_POINTS, picking ? ignore : select);
-  useHighlight(map, selected);
+  usePlaceClick(
+    picking ? null : map,
+    // Where no lamp stands there is nothing to report about lamps.
+    useCallback((place: Position) => setSubject(layer === 'disorder' ? { place } : null), [layer]),
+  );
 
-  useEffect(() => {
-    if (map && selected) map.panTo([selected.latitude, selected.longitude]);
-  }, [map, selected]);
-  useEffect(() => {
-    if (!map) return;
-    const remember = () => {
-      const { lat: latitude, lng: longitude } = map.getCenter();
-      lastView = { center: { latitude, longitude }, zoom: map.getZoom() };
-    };
-    map.on('moveend', remember);
-    return () => {
-      map.off('moveend', remember);
-    };
-  }, [map]);
+  useViewMemory(map, remember);
 
   const change = (values: Record<string, string | null>, replace = true) => {
-    setSelectedId(null);
+    setSubject(null);
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -105,22 +111,23 @@ export function MapPage() {
     // A new entry in the history: "Back" on a phone cancels the choice instead of leaving the site.
     change({ pick: '1' }, false);
   };
-  const showLamp = ({ id, latitude, longitude }: Lamp) => {
-    map?.setView([latitude, longitude], 18);
-    setSelectedId(id);
-  };
-  const closeCard = () => {
-    setSelectedId(null);
-    region.current?.querySelector<HTMLElement>('.leaflet-container')?.focus();
-  };
+  const report = ({ latitude, longitude }: Position) => void navigate(`/report?place=${latitude},${longitude}`);
 
+  const roomy = map !== null && map.getSize().x >= ROOMY_WIDTH;
+  const opened = lamp ?? disorder ?? newPlace;
+  const windowProps = { covered: roomy ? LOCATION_BUTTON_HEIGHT : 0, onClose: closeWindow };
   const failed = Boolean(site.error || (layer === 'lamp' ? lamps.error : disorders.error));
   return (
     <div className={styles.page}>
       <div className={styles.header}>
         <SiteHeader titleAs="h1" />
       </div>
-      <div ref={region} className={styles.map} role="region" aria-label={text.region}>
+      <div
+        className={styles.map}
+        role="region"
+        aria-label={text.region}
+        data-window={opened ? (roomy ? 'roomy' : 'narrow') : undefined}
+      >
         {site.data && (
           <BaseMap
             area={site.data.area}
@@ -131,8 +138,27 @@ export function MapPage() {
             onTiles={setTilesArrive}
           />
         )}
-        {picking && <span className={styles.pin} aria-hidden="true" />}
-        {site.data && <LocationButton map={map} area={site.data.area} />}
+        {picking && (
+          <span className={styles.pinInMiddle} aria-hidden="true">
+            <span className={markers.pin} />
+          </span>
+        )}
+        {site.data && (
+          <div className={styles.location}>
+            <LocationButton map={map} area={site.data.area} follow={!returning} />
+          </div>
+        )}
+        {map && lamp && <LampWindow key={lamp.id} map={map} lamp={lamp} {...windowProps} />}
+        {map && disorder && <DisorderWindow key={disorder.id} map={map} disorder={disorder} {...windowProps} />}
+        {map && newPlace && site.data && (
+          <NewPlaceWindow
+            map={map}
+            area={site.data.area}
+            place={newPlace}
+            onReport={() => report(newPlace)}
+            {...windowProps}
+          />
+        )}
       </div>
       <main className={styles.panel}>
         {!picking && (
@@ -150,20 +176,19 @@ export function MapPage() {
             </button>
           </p>
         )}
-        {!tilesArrive && layer === 'lamp' && <p className={styles.notice}>{text.mapFailed}</p>}
+        {!tilesArrive && <p className={styles.notice}>{text.mapFailed}</p>}
         {picking && map && site.data ? (
-          <PickPanel
-            map={map}
-            area={site.data.area}
-            onCancel={() => change({ pick: null })}
-            onConfirm={(place) => navigate(`/report?place=${place.latitude},${place.longitude}`)}
-          />
-        ) : lamp ? (
-          <LampCard key={lamp.id} lamp={lamp} onClose={closeCard} />
-        ) : disorder ? (
-          <DisorderCard key={disorder.id} disorder={disorder} onClose={closeCard} />
+          <PickPanel map={map} area={site.data.area} onCancel={() => change({ pick: null })} onConfirm={report} />
         ) : layer === 'lamp' ? (
-          <LampPanel lamps={lamps.data ?? []} onSelect={showLamp} />
+          <>
+            <p className={styles.intro}>{text.lampIntro}</p>
+            <Legend
+              items={[
+                ['lamp', text.lamp],
+                ['reported', text.reportedLamp],
+              ]}
+            />
+          </>
         ) : (
           <DisorderPanel
             count={disorders.data?.length ?? null}

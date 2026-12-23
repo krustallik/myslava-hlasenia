@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { categoryOf } from '@shared/reportNames';
 import { RequestError } from '@admin/components/RequestError/RequestError';
 import { StatusBadge } from '@admin/components/StatusBadge/StatusBadge';
-import { adminPath } from '@admin/config/adminRoutes';
 import { useAdminRequest } from '@admin/hooks/useAdminRequest';
+import { lastReports } from '@admin/pages/AdminReportsPage/lastReports';
 import { adminApi } from '@admin/services/adminApi';
 import shared from '@admin/styles/adminShared.module.css';
 import type { ReportDetail } from '@admin/types/reports';
-import { errorMessage } from '@admin/utils/errorMessage';
 import styles from './AdminReportPage.module.css';
 import { ContactCard } from './ContactCard';
-import { ReportEditor } from './ReportEditor';
+import { MoreOptions } from './MoreOptions';
 import { ReportFacts } from './ReportFacts';
 import { ReportHistory } from './ReportHistory';
 import { ReportPhotos } from './ReportPhotos';
+import { ReportSteps } from './ReportSteps';
+import { useLettersOnTheWay } from './useLettersOnTheWay';
 
 export function AdminReportPage() {
   const id = Number(useParams().id);
@@ -22,31 +23,27 @@ export function AdminReportPage() {
 }
 
 function Report({ id }: { id: number }) {
-  const navigate = useNavigate();
   const { data, error, reload } = useAdminRequest(
     useCallback(() => adminApi.getReport(id), [id]),
     { failure: 'Hlásenie sa nepodarilo načítať.' },
   );
   const [report, setReport] = useState<ReportDetail | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  useEffect(() => setReport(data), [data]);
-
-  const remove = async () => {
-    if (!window.confirm(`Naozaj zmazať celé hlásenie č. ${id} aj s fotografiami? Nedá sa to vrátiť.`)) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await adminApi.deleteReport(id);
-      void navigate(adminPath('reports'));
-    } catch (cause) {
-      setDeleteError(errorMessage(cause, 'Zmazanie zlyhalo'));
-      setDeleting(false);
-    }
-  };
+  // Own changes leave unfinished texts alone. Loading the report again starts the whole page anew.
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    setReport(data);
+    setLoaded((count) => count + 1);
+  }, [data]);
+  // Not the rest: a change of a colleague has to be loaded as a whole.
+  const update = useCallback(
+    (part: Pick<ReportDetail, 'emails'> | Pick<ReportDetail, 'photos' | 'events'>) =>
+      setReport((current) => current && { ...current, ...part }),
+    [],
+  );
+  useLettersOnTheWay(report, update);
 
   const back = (
-    <Link to={adminPath('reports')} className={shared.buttonSecondary}>
+    <Link to={lastReports()} className={shared.buttonSecondary}>
       Späť na hlásenia
     </Link>
   );
@@ -59,6 +56,7 @@ function Report({ id }: { id: number }) {
     );
   }
   const { icon, sk } = categoryOf(report.kind, report.category);
+  const props = { report, onSaved: setReport, onReload: reload };
   return (
     <section className={shared.page}>
       <header className={shared.header}>
@@ -72,31 +70,18 @@ function Report({ id }: { id: number }) {
         </div>
         {back}
       </header>
-      <div className={styles.columns}>
-        <div className={styles.column}>
-          <ReportFacts report={report} />
-          <ReportPhotos report={report} onChange={setReport} />
-          <ReportHistory events={report.events} />
+      {/* On a phone one under the other: what happened, what to do, what has been done. */}
+      <div key={loaded} className={styles.columns}>
+        <div className={styles.facts}>
+          <ReportFacts {...props} />
+          <ReportPhotos report={report} onPublished={update} />
         </div>
-        <div className={styles.column}>
-          {/* The version changes only when these fields do, so publishing a photograph keeps an unfinished text. */}
-          <ReportEditor key={report.version} report={report} onSaved={setReport} onReload={reload} />
-          <ContactCard report={report} onRemoved={setReport} />
-          <section className={shared.card}>
-            <h2 className={styles.title}>Zmazať hlásenie</h2>
-            <p className={shared.muted}>
-              Pre omyly a spam. Vybavené hlásenia nechajte, zmiznú z nich iba osobné údaje.
-            </p>
-            <button type="button" className={shared.buttonDanger} disabled={deleting} onClick={() => void remove()}>
-              {deleting ? 'Mažem…' : 'Zmazať hlásenie'}
-            </button>
-            {deleteError && (
-              <p className={shared.error} role="alert">
-                {deleteError}
-              </p>
-            )}
-          </section>
+        <div className={styles.work}>
+          <ReportSteps {...props} />
+          <ContactCard report={report} />
+          <MoreOptions {...props} />
         </div>
+        <ReportHistory report={report} />
       </div>
     </section>
   );

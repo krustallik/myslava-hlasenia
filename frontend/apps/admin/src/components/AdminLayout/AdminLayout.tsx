@@ -9,8 +9,10 @@ const links = [
   { to: adminPath(), label: 'Prehľad', end: true },
   { to: adminPath('reports'), label: 'Hlásenia' },
   { to: adminPath('street-lights'), label: 'Svetelné body' },
+  { to: adminPath('statistics'), label: 'Štatistika', end: true },
   { to: adminPath('logs'), label: 'Záznamy', end: true },
   { to: adminPath('accounts'), label: 'Administrátori', end: true },
+  { to: adminPath('settings'), label: 'Nastavenia', end: true },
 ];
 
 export function AdminLayout() {

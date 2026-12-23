@@ -6,6 +6,13 @@ import { CONSENT_VERSIONS, isCategoryOf, isOneOf, REPORT_KINDS, type ReportKind 
 export const MAX_TEXT_LENGTH = 2000;
 const MAX_NAME_LENGTH = 120;
 const MAX_EMAIL_LENGTH = 254;
+const MAX_PHONE_LENGTH = 60;
+
+/** What the form insists on. The office may switch either check off. */
+export interface ContactChecks {
+  phone: boolean;
+  email: boolean;
+}
 
 export interface ReportInput {
   kind: ReportKind;
@@ -15,11 +22,11 @@ export interface ReportInput {
   /** Of a disorder: the place chosen on the map. */
   position: Position | null;
   description: string | null;
-  contact: { name: string | null; phone: string; email: string };
+  contact: { name: string | null; phone: string | null; email: string | null };
   consentVersion: string;
   locale: 'sk' | 'en';
+  /** The same for every attempt to send one form. */
   attemptId: string;
-  trackingToken: string;
 }
 
 /** `field` tells the form which question to show again. */
@@ -53,17 +60,31 @@ export function normalizePhone(value: unknown): string | null {
   return /^\+[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
 
-function readEmail(value: unknown): string | null {
-  const email = cleanText(value);
-  return email.length <= MAX_EMAIL_LENGTH &&
-    /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/.test(email)
-    ? email
-    : null;
-}
+export const isEmail = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= MAX_EMAIL_LENGTH &&
+  /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/.test(value);
 
 function need<Value>(value: Value | null | undefined | false, field: string): Value {
   if (value === null || value === undefined || value === false) throw new ReportInputError(field);
   return value;
+}
+
+/** A line of any words, or none. */
+function readLine(value: unknown, maxLength: number, field: string): string | null {
+  const text = cleanText(value).replace(/\n/g, ' ');
+  if (text.length > maxLength) throw new ReportInputError(field);
+  return text || null;
+}
+
+function readContact(body: Record<string, unknown>, checks: ContactChecks): ReportInput['contact'] {
+  const phone = normalizePhone(body.phone);
+  const email = cleanText(body.email);
+  return {
+    name: readLine(body.name, MAX_NAME_LENGTH, 'name'),
+    phone: checks.phone ? need(phone, 'phone') : (phone ?? readLine(body.phone, MAX_PHONE_LENGTH, 'phone')),
+    email: checks.email ? need(isEmail(email) && email, 'email') : readLine(body.email, MAX_EMAIL_LENGTH, 'email'),
+  };
 }
 
 function readPosition(body: Record<string, unknown>): Position {
@@ -73,7 +94,7 @@ function readPosition(body: Record<string, unknown>): Position {
 }
 
 /** Reads the fields of the public form; nothing in them is trusted. */
-export function readReportInput(body: Record<string, unknown>): ReportInput {
+export function readReportInput(body: Record<string, unknown>, checks: ContactChecks): ReportInput {
   const kind = body.kind;
   if (!isOneOf(REPORT_KINDS, kind)) throw new ReportInputError('kind');
   const category = body.category;
@@ -84,33 +105,27 @@ export function readReportInput(body: Record<string, unknown>): ReportInput {
   if (description.length > MAX_TEXT_LENGTH || (category === 'other' && !description)) {
     throw new ReportInputError('description');
   }
-  const name = cleanText(body.name).replace(/\n/g, ' ');
-  if (name.length > MAX_NAME_LENGTH) throw new ReportInputError('name');
+  const contact = readContact(body, checks);
 
   const consentVersion = body.consentVersion;
   if (typeof consentVersion !== 'string' || !consentVersion) throw new ReportInputError('consent');
   if (!isOneOf<string>(CONSENT_VERSIONS, consentVersion)) {
     throw new ReportInputError('consent', 'REPORT_CONSENT_OUTDATED');
   }
-  const { attemptId, trackingToken, locale } = body;
+  const { attemptId, locale } = body;
   return {
     kind,
     category,
     lightPointId: kind === 'lamp' ? need(parseRecordId(body.lightPointId), 'lamp') : null,
     position: kind === 'disorder' ? readPosition(body) : null,
     description: description || null,
-    contact: {
-      name: name || null,
-      phone: need(normalizePhone(body.phone), 'phone'),
-      email: need(readEmail(body.email), 'email'),
-    },
+    contact,
     consentVersion,
     locale: locale === 'en' ? 'en' : 'sk',
     attemptId: need(isUuid(attemptId) && attemptId.toLowerCase(), 'attemptId'),
-    trackingToken: need(isTrackingToken(trackingToken) && trackingToken, 'trackingToken'),
   };
 }
 
-/** 32 random bytes made by the browser of the resident. */
+/** The secret of a private link, see services/reports/privateLink.ts. */
 export const isTrackingToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);

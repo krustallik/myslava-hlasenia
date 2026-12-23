@@ -1,3 +1,5 @@
+import type { AdminPreferences } from '../domain/adminPreferences.js';
+
 export interface AdminJwtPayload {
   sub: number;
   username: string;
@@ -13,6 +15,7 @@ export interface AdminUser {
   fullName: string | null;
   /** The first administrator, who manages the accounts of the others. */
   isMain: boolean;
+  preferences: AdminPreferences;
 }
 
 export interface LoginInput {

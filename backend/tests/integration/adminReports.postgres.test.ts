@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
+import { REPORT_STATUSES } from '../../src/domain/reportRules.js';
 import { applyRetention } from '../../src/services/reports/personalData.js';
 import { baseUrl, cleanUpAfterEachTest, jsonOf, seedLamp, signedIn, startApi } from '../support/apiServer.js';
-import { INSIDE, newToken, phonePhoto, reportForm } from '../support/reportForm.js';
+import { INSIDE, phonePhoto, reportForm } from '../support/reportForm.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 cleanUpAfterEachTest();
 
-async function submit(fields: Parameters<typeof reportForm>[0] = {}, photos: Buffer[] = []): Promise<number> {
+type Fields = Parameters<typeof reportForm>[0];
+
+async function submitted(fields: Fields = {}, photos: Buffer[] = []): Promise<{ number: number; token: string }> {
   const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: reportForm(fields, photos) });
   expect(response.status).toBe(201);
-  return (await jsonOf(response)).data.number;
+  return (await jsonOf(response)).data;
 }
+const submit = async (fields?: Fields, photos?: Buffer[]) => (await submitted(fields, photos)).number;
 
 const dataOf = async (response: Response) => {
   const body = await jsonOf(response);
@@ -34,12 +38,31 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
       ['DELETE', `/reports/${id}`],
       ['GET', `/reports/${id}/personal-data`],
       ['DELETE', `/reports/${id}/personal-data`],
-      ['GET', '/settings/retention'],
+      ['GET', '/settings'],
       ['PUT', '/settings/retention'],
+      ['PUT', '/settings/contact-checks'],
+      ['PUT', '/settings/preferences'],
+      ['GET', '/street-lights/map'],
+      ['GET', '/statistics'],
     ]) {
       expect((await fetch(`${baseUrl}/api/admin${path}`, { method })).status, `${method} ${path}`).toBe(401);
     }
     expect((await pool.query('SELECT 1 FROM reports')).rows).toHaveLength(1);
+  });
+
+  it('mark their lamp on the map of the office until the last of them is closed', async () => {
+    await startApi();
+    const { send } = await signedIn();
+    const { latitude, longitude } = INSIDE;
+    const lamp = await seedLamp('ADM-MAP', latitude, longitude);
+    const onMap = async () =>
+      (await dataOf(await send('GET', '/street-lights/map'))).find(({ id }: { id: number }) => id === lamp);
+    expect(await onMap()).toEqual({ id: lamp, number: 'ADM-MAP', latitude, longitude, reportedAt: null });
+
+    const id = await submit({ kind: 'lamp', category: 'not_lit', lightPointId: String(lamp) });
+    expect((await onMap()).reportedAt).toBeTruthy();
+    await dataOf(await send('PATCH', `/reports/${id}`, { version: 1, status: 'resolved' }));
+    expect((await onMap()).reportedAt).toBeNull();
   });
 
   it('are found by kind, status, category, period, lamp and any contact', async () => {
@@ -96,8 +119,7 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
   it('are worked on: status, notes and what the public may see', async () => {
     await startApi();
     const { send, username } = await signedIn();
-    const token = newToken();
-    const id = await submit({ trackingToken: token }, [await phonePhoto(300, 200)]);
+    const { number: id, token } = await submitted({}, [await phonePhoto(300, 200)]);
     const report = await dataOf(await send('GET', `/reports/${id}`));
     expect(report).toMatchObject({ contactName: 'Skúšobný Obyvateľ', version: 1, photos: [{ isPublic: false }] });
 
@@ -129,10 +151,8 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
 
     const closed = await dataOf(await send('PATCH', `/reports/${id}`, { version: 2, status: 'resolved' }));
     expect(closed.closedAt).toEqual(expect.any(String));
-    const reopened = await dataOf(
-      await send('PATCH', `/reports/${id}`, { version: 3, status: 'new', category: 'full_bin' }),
-    );
-    expect(reopened).toMatchObject({ closedAt: null, category: 'full_bin' });
+    const reopened = await dataOf(await send('PATCH', `/reports/${id}`, { version: 3, status: 'in_progress' }));
+    expect(reopened).toMatchObject({ closedAt: null, publicNote: 'Objednali sme odvoz.' });
     expect(
       reopened.events.map(({ action, status, admin }: Record<string, unknown>) => [action, status, admin]),
     ).toEqual([
@@ -142,9 +162,94 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
       ['description_published', null, username],
       ['photo_published', null, username],
       ['status_changed', 'resolved', username],
-      ['status_changed', 'new', username],
-      ['category_changed', null, username],
+      ['status_changed', 'in_progress', username],
     ]);
+  });
+
+  it('go from step to step: never back to the beginning, and out of the end only by opening them again', async () => {
+    await startApi();
+    const { send } = await signedIn();
+    const id = await submit();
+    const reached: Record<string, string[]> = {};
+    for (const from of REPORT_STATUSES) {
+      reached[from] = [];
+      for (const to of REPORT_STATUSES.filter((status) => status !== from)) {
+        await pool.query(
+          `UPDATE reports SET status = $2::varchar, version = 1,
+                  closed_at = CASE WHEN $2::varchar IN ('resolved', 'rejected') THEN NOW() END WHERE id = $1`,
+          [id, from],
+        );
+        const { status } = await send('PATCH', `/reports/${id}`, { version: 1, status: to, publicNote: 'Vysvetlenie' });
+        if (status === 200) reached[from].push(to);
+        else expect(status).toBe(400);
+      }
+    }
+    expect(reached).toEqual({
+      new: ['in_progress', 'resolved', 'rejected'],
+      in_progress: ['resolved', 'rejected'],
+      resolved: ['in_progress'],
+      rejected: ['in_progress'],
+    });
+  });
+
+  it('keep what the resident has said: the office cannot change what happened', async () => {
+    await startApi();
+    const { send } = await signedIn();
+    const id = await submit();
+    const change = { version: 1, status: 'in_progress', category: 'parking', description: 'Iné' };
+    expect(await dataOf(await send('PATCH', `/reports/${id}`, change))).toMatchObject({
+      status: 'in_progress',
+      category: 'dump',
+      description: 'Pohodený nábytok',
+    });
+  });
+
+  it('are declined only with a reason, which then stays', async () => {
+    await startApi();
+    const { send } = await signedIn();
+    const id = await submit();
+    const refused = await send('PATCH', `/reports/${id}`, { version: 1, status: 'rejected', publicNote: '  ' });
+    expect([refused.status, (await jsonOf(refused)).message]).toEqual([
+      400,
+      'Napíšte obyvateľovi, prečo hlásenie zamietate.',
+    ]);
+    const reason = 'Pozemok nepatrí mestskej časti.';
+    await dataOf(await send('PATCH', `/reports/${id}`, { version: 1, status: 'rejected', publicNote: reason }));
+    expect((await send('PATCH', `/reports/${id}`, { version: 2, publicNote: '' })).status).toBe(400);
+    await dataOf(await send('PATCH', `/reports/${id}`, { version: 2, internalNote: 'Preveril kolega' }));
+  });
+
+  it('of one lamp can be closed together, and only then the lamp looks as the others again', async () => {
+    await startApi();
+    const { send, username } = await signedIn();
+    const [lamp, otherLamp] = [await seedLamp('ADM-81', 48.7126, 21.1986), await seedLamp('ADM-82', 48.7127, 21.1987)];
+    const about = (id: number) => submit({ kind: 'lamp', category: 'not_lit', lightPointId: String(id) });
+    const [first, second, third, elsewhere] = [
+      await about(lamp),
+      await about(lamp),
+      await about(lamp),
+      await about(otherLamp),
+    ];
+    const reported = async () =>
+      (await jsonOf(fetch(`${baseUrl}/api/lamps`))).data
+        .filter((row: { reportedAt: string | null }) => row.reportedAt)
+        .map(({ id }: { id: number }) => id);
+    const report = async (id: number) => dataOf(await send('GET', `/reports/${id}`));
+
+    await dataOf(await send('PATCH', `/reports/${first}`, { version: 1, status: 'resolved' }));
+    expect(await reported()).toEqual([lamp, otherLamp]);
+    expect((await report(second)).status).toBe('new');
+
+    const publicNote = 'Vymenili sme svietidlo.';
+    await dataOf(
+      await send('PATCH', `/reports/${second}`, { version: 1, status: 'resolved', publicNote, sameLamp: true }),
+    );
+    expect(await reported()).toEqual([otherLamp]);
+    const taken = await report(third);
+    expect(taken).toMatchObject({ status: 'resolved', publicNote, version: 2, closedAt: expect.any(String) });
+    expect(taken.events.at(-2)).toMatchObject({ action: 'status_changed', status: 'resolved', admin: username });
+    expect(await report(first)).toMatchObject({ publicNote: null, version: 2 });
+    expect(await report(elsewhere)).toMatchObject({ status: 'new', version: 1 });
   });
 
   it('are not overwritten by a colleague who opened them earlier', async () => {
@@ -163,7 +268,6 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
     const id = await submit({ description: undefined });
     for (const wrong of [
       { status: 'done' },
-      { category: 'not_lit' },
       { descriptionPublic: true },
       { descriptionPublic: 'yes' },
       { internalNote: 'x'.repeat(2001) },
@@ -227,7 +331,7 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
   it('lose personal data by themselves after the time the office has set', async () => {
     await startApi();
     const { send } = await signedIn();
-    expect(await dataOf(await send('GET', '/settings/retention'))).toEqual({
+    expect((await dataOf(await send('GET', '/settings'))).retention).toEqual({
       days: 730,
       min: 30,
       max: 730,

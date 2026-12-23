@@ -10,20 +10,10 @@ export interface Draft {
   values: ReportValues;
   /** The same for every attempt to send this form, so that the server takes it only once. */
   attemptId: string;
-  /** The secret of the page where the resident follows the report. */
-  trackingToken: string;
   photoCount: number;
 }
 
 const KEY = 'myslava-draft';
-
-function newToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
 
 /** crypto.randomUUID is missing on pages without https, for example a phone on the local network. */
 function newUuid(): string {
@@ -51,7 +41,6 @@ export function readDraft(kind: ReportKind): Draft {
     kind,
     values: sameKind ? values : { ...values, category: '', description: '' },
     attemptId: (sameKind && stored.attemptId) || newUuid(),
-    trackingToken: (sameKind && stored.trackingToken) || newToken(),
     photoCount: (sameKind && stored.photoCount) || 0,
   };
 }

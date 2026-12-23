@@ -19,16 +19,22 @@ const REQUEST_OPTIONS: PositionOptions = {
   timeout: 10_000,
 };
 
-export function useGeolocation(): GeolocationState & { requestPosition: () => void } {
+export function useGeolocation(): GeolocationState & {
+  /** The visitor has not told this browser yet whether the site may know the position. */
+  undecided: boolean;
+  requestPosition: () => void;
+} {
   const [state, setState] = useState<GeolocationState>({
     status: 'idle',
     position: null,
   });
+  const [undecided, setUndecided] = useState(false);
   const mounted = useRef(false);
   const requestSequence = useRef(0);
 
   const requestPosition = useCallback(() => {
     const sequence = ++requestSequence.current;
+    setUndecided(false);
     setState({ status: 'requesting', position: null });
 
     try {
@@ -80,18 +86,17 @@ export function useGeolocation(): GeolocationState & { requestPosition: () => vo
         if (mounted.current) setState({ status: 'unsupported', position: null });
         return;
       }
-      // Ask on entry only when the visitor has already allowed location. A request made
-      // without a tap is auto-denied by browsers that use quiet permission prompts, which
-      // used to show a false "location not allowed" notice on every reload. Otherwise the
-      // location button asks, because a tap lets the browser show its prompt.
+      // On entry the browser is asked only when the visitor has already allowed the position. A request
+      // made without a tap is refused at once by browsers with quiet prompts, and a refusal is
+      // remembered. So the page explains the question first and the tap on its answer asks the browser.
+      const unknown = () => !cancelled && setUndecided(true);
       const permissions = navigator.permissions;
-      if (!permissions?.query) return;
-      permissions.query({ name: 'geolocation' }).then(
-        (result) => {
-          if (!cancelled && result.state === 'granted') requestPosition();
-        },
-        () => undefined,
-      );
+      if (!permissions?.query) return void unknown();
+      permissions.query({ name: 'geolocation' }).then((result) => {
+        if (cancelled) return;
+        if (result.state === 'granted') requestPosition();
+        else setUndecided(result.state === 'prompt');
+      }, unknown);
     }, 0);
 
     return () => {
@@ -102,5 +107,5 @@ export function useGeolocation(): GeolocationState & { requestPosition: () => vo
     };
   }, [requestPosition]);
 
-  return { ...state, requestPosition };
+  return { ...state, undecided, requestPosition };
 }

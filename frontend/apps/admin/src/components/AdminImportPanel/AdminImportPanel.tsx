@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { adminPath } from '@admin/config/adminRoutes';
 import shared from '@admin/styles/adminShared.module.css';
 import styles from './AdminImportPanel.module.css';
 import { FilePicker } from './FilePicker';
@@ -34,7 +36,8 @@ export function AdminImportPanel({ actions, onImported }: AdminImportPanelProps)
         <div>
           <h2 id="import-heading">Import svetelných bodov</h2>
           <p className={shared.muted}>
-            Nahrajte súbor CSV, JSON alebo GeoJSON. Potrebné je číslo stožiara a súradnice (šírka a dĺžka).
+            Nahrajte súbor CSV, JSON alebo GeoJSON. Potrebné je číslo stožiara a súradnice (šírka a dĺžka). Jednu lampu
+            pridáte rýchlejšie <Link to={adminPath('street-lights?view=map')}>kliknutím na mapu</Link>.
           </p>
         </div>
         {actions}

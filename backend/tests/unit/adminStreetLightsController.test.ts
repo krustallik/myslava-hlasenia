@@ -90,7 +90,7 @@ describe('admin street-light HTTP controller contracts', () => {
           status: 'active',
           sortBy: 'inventory_number',
           sortOrder: 'desc',
-          period: '7d',
+          period: 'week',
           reportedOnly: 'true',
         },
       } as never,
@@ -103,7 +103,7 @@ describe('admin street-light HTTP controller contracts', () => {
       search: 'LED',
       sortBy: 'inventory_number',
       sortOrder: 'desc',
-      period: '7d',
+      period: 'week',
       reportedOnly: true,
     });
     expect(next).toHaveBeenCalledWith(failure);

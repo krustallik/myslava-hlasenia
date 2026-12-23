@@ -1,13 +1,14 @@
 # Hlásenia Myslava
 
-Residents of Košice-Myslava show a place on the map and report a street lamp that does not work, or a disorder: a badly parked
-car, a dump, a fallen tree. The local office handles the reports in its own administration. Everything is stored in one own
-database and nothing is sent to any other system.
+Residents of Košice-Myslava click on a street lamp that does not work, or on a place with a disorder: a badly parked car, a
+dump, a fallen tree. The local office handles the reports in its own administration, and the resident gets an e-mail when the
+report has arrived and when it is closed. Everything is stored in one own database; no other system gets the reports.
 
 **Not in operation yet.** It is being tested; the office does not read reports from it. Until it starts, contact the office directly.
 
-*Slovensky: obyvateľ ukáže na mape lampu alebo miesto s neporiadkom, pridá fotografiu a kontakt a odošle hlásenie. Miestny
-úrad ho vybaví v administrácii. Návod je v [docs/administrator.sk.md](docs/administrator.sk.md).*
+*Slovensky: obyvateľ klikne na mape na lampu alebo na miesto s neporiadkom, pridá fotografiu a kontakt a odošle hlásenie.
+Miestny úrad ho vybaví v administrácii a obyvateľ sa to dozvie e-mailom. Návod je v
+[docs/administrator.sk.md](docs/administrator.sk.md).*
 
 | Map of disorders | Report |
 |---|---|
@@ -19,12 +20,14 @@ The pictures show made-up lamps, reports and people.
 
 ## What it does
 
-- **Map in two layers.** Lamps, and disorders of the last month, half a year, year or all time. A place outside Myslava cannot
-  be chosen.
-- **Report.** Kind, description, up to 5 photographs, telephone and e-mail. Slovak and English, light and dark, no account.
-- **Private link.** After sending, the resident gets a link that shows the state of the report and can delete the personal data.
-- **Administration.** Reports in a list, on a map and by lamp; states, notes, a history, export; what of the description and
-  photographs the public may see. Lamps with import and export, accounts, logs.
+- **Map in two layers.** Lamps, and disorders of the last month, half a year, year or all time. A click on a lamp, or anywhere
+  among the disorders, opens a window above that place and leads to the form. The map can also show where the visitor stands. A
+  place outside Myslava cannot be chosen.
+- **Report.** Kind, up to 5 photographs, telephone and e-mail. Slovak and English, light and dark, no account.
+- **Letters with a private link.** One when the report has arrived, one when it is closed. The link shows how the report goes on
+  and can delete the personal data.
+- **Administration.** Leads from a new report to a closed one step by step. Reports and lamps in a list or on a map, statistics,
+  settings, accounts, logs. A lamp is added by a click on the map, many lamps by an import.
 - **Personal data.** Consent with the version of the text, automatic deletion after a set time, export and erasure for a person
   who asks. See [security and personal data](docs/security.md).
 
@@ -60,6 +63,8 @@ React, TypeScript and Leaflet; Node.js with Express; PostgreSQL with PostGIS; Ng
 
 It grew out of the application for street lamps of the city of Košice, a diploma project at the Technical University of Košice
 (TUKE). Since then the two are independent: separate code, database, server and releases.
+
+The icon is a drawing of our own after the [arms of Myslava](https://www.myslava.eu/symboly-obce.html).
 
 Boundary of Myslava: GKÚ Bratislava (ZBGIS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Map:
 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

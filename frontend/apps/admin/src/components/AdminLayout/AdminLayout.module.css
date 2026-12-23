@@ -114,7 +114,8 @@
   width: 100%;
 }
 
-@media (max-width: 75rem) {
+/* Narrower than this, the links and a long name of the administrator do not fit beside each other. */
+@media (max-width: 78rem) {
   .topbar {
     flex-wrap: wrap;
   }

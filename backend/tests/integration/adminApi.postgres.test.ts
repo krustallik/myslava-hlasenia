@@ -333,9 +333,9 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
         };
         return body.data.items[0];
       };
-      expect((await countFor('24h')).report_count).toBe(1);
-      expect((await countFor('7d')).report_count).toBe(1);
-      expect((await countFor('90d')).report_count).toBe(2);
+      expect((await countFor('day')).report_count).toBe(1);
+      expect((await countFor('week')).report_count).toBe(1);
+      expect((await countFor('half-year')).report_count).toBe(2);
       const everything = await countFor('all');
       expect(everything.report_count).toBe(2);
       expect(everything.last_report).not.toBeNull();
@@ -353,16 +353,16 @@ describe.skipIf(!databaseTestsEnabled)('admin HTTP API with a real database', ()
       await pool.query("UPDATE reports SET submitted_at = NOW() - INTERVAL '40 days' WHERE light_point_id = $1", [
         created.data.id,
       ]);
-      const quarter = await reported('90d');
-      expect(quarter.items.find(({ id }) => id === created.data.id)?.report_count).toBe(2);
-      expect(quarter.items.every(({ report_count }) => report_count > 0)).toBe(true);
-      expect(quarter.pagination.total).toBe(quarter.items.length);
-      const month = await reported('30d');
+      const halfYear = await reported('half-year');
+      expect(halfYear.items.find(({ id }) => id === created.data.id)?.report_count).toBe(2);
+      expect(halfYear.items.every(({ report_count }) => report_count > 0)).toBe(true);
+      expect(halfYear.pagination.total).toBe(halfYear.items.length);
+      const month = await reported('month');
       expect(month.items.some(({ id }) => id === created.data.id)).toBe(false);
       expect(month.pagination.total).toBe(month.items.length);
       expect((await fetch(`${baseUrl}/api/admin/street-lights?period=1y`, { headers })).status).toBe(400);
       expect(
-        (await fetch(`${baseUrl}/api/admin/street-lights?sortBy=report_count&sortOrder=desc&period=30d`, { headers }))
+        (await fetch(`${baseUrl}/api/admin/street-lights?sortBy=report_count&sortOrder=desc&period=month`, { headers }))
           .status,
       ).toBe(200);
       expect(

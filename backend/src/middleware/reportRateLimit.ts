@@ -23,5 +23,7 @@ const createLimit = (limit: number) =>
   });
 
 export const createReportRateLimit = () => createLimit(20);
+/** A page loaded again does not count as another opening of the site. */
+export const createVisitRateLimit = () => createLimit(30);
 /** One page with five photographs asks six times. */
 export const createTrackingRateLimit = () => createLimit(200);

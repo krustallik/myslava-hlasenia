@@ -1,4 +1,4 @@
-import type { Key, ReactNode } from 'react';
+import type { Key, MouseEvent, ReactNode } from 'react';
 import { SortableColumnHeader, type SortOrder } from '@admin/components/SortableColumnHeader/SortableColumnHeader';
 import styles from './DataTable.module.css';
 
@@ -20,10 +20,18 @@ interface DataTableProps<Row> {
   sort?: { by: string; order: SortOrder; disabled?: boolean; onSort: (column: string, order: SortOrder) => void };
   /** New rows are on their way; the old ones stay visible until they arrive. */
   busy?: boolean;
+  /** A click anywhere in a row does what the first link of the row does. */
+  rowsOpen?: boolean;
+}
+
+/** The click is passed on as it is, so that Ctrl opens a new tab. Selecting a text is not a click. */
+function openRow(event: MouseEvent<HTMLTableRowElement>): void {
+  if ((event.target as Element).closest('a, button, input, label') || window.getSelection()?.toString()) return;
+  event.currentTarget.querySelector('a')?.dispatchEvent(new window.MouseEvent('click', event.nativeEvent));
 }
 
 /** The table of the administration. On a phone each row becomes a card with the column names beside the values. */
-export function DataTable<Row>({ columns, rows, rowKey, sort, busy = false }: DataTableProps<Row>) {
+export function DataTable<Row>({ columns, rows, rowKey, sort, busy = false, rowsOpen = false }: DataTableProps<Row>) {
   return (
     <div className={`${styles.wrap} ${busy ? styles.busy : ''}`} aria-busy={busy}>
       <table className={styles.table}>
@@ -36,7 +44,11 @@ export function DataTable<Row>({ columns, rows, rowKey, sort, busy = false }: Da
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
+            <tr
+              key={rowKey(row)}
+              className={rowsOpen ? styles.opens : undefined}
+              onClick={rowsOpen ? openRow : undefined}
+            >
               {columns.map(({ label, cell, noWrap, actions }, index) => (
                 <td
                   key={index}

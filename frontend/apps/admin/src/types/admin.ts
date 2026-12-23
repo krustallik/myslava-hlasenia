@@ -1,12 +1,28 @@
+import type { Period } from '@admin/config/periods';
+
+export type StartPagePart =
+  'new' | 'in_progress' | 'lamp_month' | 'disorder_month' | 'visits_month' | 'recent' | 'import';
+type DataView = 'list' | 'map';
+
+/** How an administrator arranged the pages for themself. */
+export interface AdminPreferences {
+  /** Parts of the start page that are not shown. */
+  hidden: StartPagePart[];
+  /** What the page of reports and the page of lamps open with. */
+  reportsView: DataView;
+  lampsView: DataView;
+}
+
 export interface AdminUser {
   id: number;
   username: string;
   fullName: string | null;
   /** The first administrator, who manages the accounts of the others. */
   isMain: boolean;
+  preferences: AdminPreferences;
 }
 
-export interface AdminAccount extends AdminUser {
+export interface AdminAccount extends Omit<AdminUser, 'preferences'> {
   createdAt: string;
 }
 
@@ -34,7 +50,15 @@ export interface AdminStreetLight {
   lastReport: string | null;
 }
 
-export type StreetLightReportPeriod = 'all' | '24h' | '7d' | '30d' | '90d';
+/** A lamp on the map. */
+export interface LampPoint {
+  id: number;
+  number: string;
+  latitude: number;
+  longitude: number;
+  /** Since when a report about it waits. */
+  reportedAt: string | null;
+}
 
 export interface StreetLightsListParams {
   page?: number;
@@ -43,7 +67,8 @@ export interface StreetLightsListParams {
   signal?: AbortSignal;
   sortBy?: 'id' | 'inventory_number' | 'created_at' | 'updated_at' | 'report_count' | 'last_report';
   sortOrder?: 'asc' | 'desc';
-  period?: StreetLightReportPeriod;
+  /** Counts only the reports of this period. */
+  period?: Period;
   reportedOnly?: boolean;
 }
 

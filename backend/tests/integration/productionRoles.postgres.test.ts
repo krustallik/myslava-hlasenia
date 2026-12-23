@@ -17,6 +17,7 @@ import {
 } from '../support/applicationRoles.js';
 import { phonePhoto, reportFields } from '../support/reportForm.js';
 import { readReportInput } from '../../src/domain/reportInput.js';
+import { startSmtpServer } from '../support/smtpServer.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 const { Pool } = pg;
@@ -152,7 +153,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
 
   it('runs canonical migrations and proves the three roles have distinct, restricted PostgreSQL identities', async () => {
     const ledger = await pools!.runtime.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
-    expect(ledger.rows.map((row) => row.version)).toEqual(['0001']);
+    expect(ledger.rows.map((row) => row.version)).toEqual(['0001', '0002']);
 
     const roleIdentities = await Promise.all([
       pools!.migration.query<{ current_user: string }>('SELECT current_user'),
@@ -171,6 +172,8 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       'DELETE FROM report_events WHERE false',
       "UPDATE report_photos SET image = '\\x00' WHERE false",
       'TRUNCATE reports CASCADE',
+      'DELETE FROM site_visits WHERE false',
+      'DELETE FROM admin_preferences WHERE false',
     ]) {
       await expect(pools!.runtime.query(statement), statement).rejects.toMatchObject({ code: '42501' });
     }
@@ -196,6 +199,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       'SELECT * FROM light_points',
       'SELECT * FROM reports',
       'SELECT * FROM report_photos',
+      'SELECT * FROM report_emails',
       'SELECT password_hash FROM admins',
       'SELECT token_hash FROM admin_refresh_sessions',
       'DELETE FROM admins WHERE false',
@@ -437,6 +441,9 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         reports,
         changes,
         personalData,
+        letters,
+        settings,
+        statistics,
       ] = await Promise.all([
         import('../../src/db/pool.js'),
         import('../../src/services/lightPoints.service.js'),
@@ -450,6 +457,9 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         import('../../src/services/reports/adminReports.js'),
         import('../../src/services/reports/changeReport.js'),
         import('../../src/services/reports/personalData.js'),
+        import('../../src/services/emails/mailer.js'),
+        import('../../src/services/appSettings.service.js'),
+        import('../../src/services/statistics.service.js'),
       ]);
       runtimePool = pool;
       const inventoryNumber = `PF-RUNTIME-${process.pid}-${Date.now()}`;
@@ -572,9 +582,24 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       expect(responseHeaders.get('Content-Type')).toMatch('application/json');
       expect(exportBody.items.map((row) => row.inventory_number)).toEqual([inventoryNumber, importNumber]);
 
-      // The whole life of a report, with only the rights the running server has.
+      // The whole life of a report, with only the rights the running server and the sender of letters have.
+      const smtp = await startSmtpServer();
+      const mailer = letters.createMailer({
+        host: '127.0.0.1',
+        port: smtp.port,
+        encrypted: false,
+        from: 'hlasenia@example.test',
+        site: 'https://hlasenia.example.test',
+      });
+      expect(await mailer.work()).toBeNull();
+      const checks = await settings.setContactChecks({ phone: false, email: true });
+      expect(await accounts.savePreferences(firstAdminId!, { hidden: ['import'] })).toMatchObject({
+        hidden: ['import'],
+      });
+      await statistics.countVisit();
+      expect((await statistics.getStatistics('month')).months[11]).toMatchObject({ visits: 1 });
       const { number } = await submitting.submitReport(
-        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) })),
+        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) }), checks),
         [await phonePhoto(200, 100)],
       );
       const report = await reports.getReport(number);
@@ -584,6 +609,8 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         actor,
       );
       await changes.publishPhoto(number, report.photos[0].id, true, actor);
+      expect(await mailer.work()).toBeNull();
+      expect(smtp.letters.map(({ source }) => source.includes('Opravené'))).toEqual([true]);
       await pool.query("UPDATE reports SET closed_at = NOW() - INTERVAL '31 days' WHERE id = $1", [number]);
       expect(await personalData.applyRetention(30)).toBe(1);
       expect(await reports.getReport(number)).toMatchObject({

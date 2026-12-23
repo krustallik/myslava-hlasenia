@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool.js';
 import { AUTH_COOKIE, authConfig } from '../config/auth.js';
+import { readPreferences } from '../domain/adminPreferences.js';
 import type { AdminJwtPayload, AdminUser, LoginInput } from '../types/auth.js';
 import { AppError } from '../utils/AppError.js';
 import { setAuthCookies, clearAuthCookies } from '../utils/cookies.js';
@@ -68,13 +69,14 @@ interface StoredAdmin {
 
 async function findActiveAdmin(column: 'id' | 'username', value: number | string): Promise<StoredAdmin | null> {
   const { rows } = await pool.query<AdminUser & { passwordHash: string }>(
-    `SELECT id, username, full_name AS "fullName", id = (SELECT min(id) FROM admins) AS "isMain", password_hash AS "passwordHash"
+    `SELECT id, username, full_name AS "fullName", id = (SELECT min(id) FROM admins) AS "isMain", password_hash AS "passwordHash",
+            (SELECT value FROM admin_preferences WHERE admin_id = admins.id) AS preferences
        FROM admins WHERE ${column} = $1 AND is_active`,
     [value],
   );
   if (!rows[0]) return null;
-  const { passwordHash, ...admin } = rows[0];
-  return { admin, passwordHash };
+  const { passwordHash, preferences, ...admin } = rows[0];
+  return { admin: { ...admin, preferences: readPreferences(preferences) }, passwordHash };
 }
 
 export async function login(input: LoginInput, res: Response): Promise<AdminUser> {

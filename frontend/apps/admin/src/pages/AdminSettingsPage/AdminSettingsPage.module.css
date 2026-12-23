@@ -1,0 +1,51 @@
+.group {
+  margin-top: var(--space-lg);
+}
+.group > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.group > p {
+  margin: var(--space-xs) 0 var(--space-md);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.effects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: var(--space-xs) 0;
+}
+.effects dt {
+  font-weight: 600;
+}
+.effects dd {
+  margin: 0;
+}
+
+.retention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 56rem) {
+  .cards,
+  .effects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

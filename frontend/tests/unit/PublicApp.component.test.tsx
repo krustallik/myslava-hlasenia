@@ -1,77 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { AREA } from './support/area';
-import './support/leafletInJsdom';
-import App from '@/App';
-
-const LAMP = { id: 3, number: 'L-3', latitude: 48.705, longitude: 21.205, reportedAt: null };
-const REPORTED = { ...LAMP, id: 4, number: 'L-4', latitude: 48.7, reportedAt: '2026-10-20T10:00:00.000Z' };
-const DISORDER = {
-  id: '5b1f8a52-0000-4000-8000-000000000001',
-  category: 'dump',
-  status: 'new',
-  latitude: 48.71,
-  longitude: 21.2,
-  submittedAt: '2026-10-20T10:00:00.000Z',
-  closedAt: null,
-  publicNote: null,
-  description: null,
-  photos: [],
-};
-const MINE = {
-  ...DISORDER,
-  number: 12,
-  kind: 'disorder',
-  inventoryNumber: null,
-  description: 'Pohovka',
-  name: null,
-  phone: '+421905123456',
-  email: 'jana@example.test',
-  personalDataRemovedAt: null,
-  photos: [],
-  history: [{ at: '2026-10-20T10:00:00.000Z', status: 'new' }],
-};
-const SITE = { area: AREA, retention: { days: 730, limitDays: 730 } };
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-/** The answers of the server, by the start of the path. */
-let answers: Record<string, () => Response>;
-const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
-  const path = String(input).replace(/^.*\/api/, '');
-  const key = Object.keys(answers).find((start) => `${init?.method ?? 'GET'} ${path}`.startsWith(start));
-  if (!key) throw new TypeError(`No answer for ${path}`);
-  return answers[key]();
-});
-const callsTo = (path: string) => fetchMock.mock.calls.filter(([url]) => String(url).includes(path));
-
-const open = (address: string) =>
-  render(
-    <MemoryRouter initialEntries={[address]}>
-      <App />
-    </MemoryRouter>,
-  );
-
-beforeEach(() => {
-  answers = {
-    'GET /site': () => json({ success: true, data: SITE }),
-    'GET /lamps': () => json({ success: true, data: [LAMP, REPORTED] }),
-    'GET /disorders': () => json({ success: true, data: [DISORDER] }),
-    'POST /reports': () => json({ success: true, data: { number: 12, duplicate: false } }, 201),
-    'GET /my-report': () => json({ success: true, data: MINE }),
-    'DELETE /my-report/personal-data': () => json({ success: true, data: null }),
-  };
-  vi.stubGlobal('fetch', fetchMock);
-  sessionStorage.clear();
-  localStorage.clear();
-});
-afterEach(() => {
-  cleanup();
-  fetchMock.mockClear();
-});
+import { answers, callsTo, json, MINE, open, SITE, TOKEN } from './support/publicApp';
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('radio', { name: /Skládka alebo odpad/ }));
@@ -80,35 +11,6 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
 }
 const send = () => screen.getByRole('button', { name: 'Odoslať hlásenie' });
-
-describe('the map', () => {
-  it('leads from a lamp to its form and warns that it is already reported', async () => {
-    const user = userEvent.setup();
-    open('/map');
-    await user.click(await screen.findByRole('button', { name: /^Lampa L-4, už nahlásená/ }));
-    expect(screen.getByText(/^Porucha tejto lampy je nahlásená od/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Nahlásiť poruchu' }).getAttribute('href')).toBe('/report?lamp=4');
-  });
-
-  it('shows disorders of the chosen period only', async () => {
-    const user = userEvent.setup();
-    open('/map?layer=disorder');
-    expect(await screen.findByText('1 hlásenie')).toBeTruthy();
-    expect(callsTo('/disorders')[0][0]).toMatch(/period=month$/);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Obdobie' }), 'half-year');
-    await waitFor(() => expect(callsTo('/disorders').at(-1)?.[0]).toMatch(/period=half-year$/));
-  });
-
-  it('says that the data did not arrive and tries again', async () => {
-    const user = userEvent.setup();
-    answers['GET /lamps'] = () => json({ message: 'down' }, 503);
-    open('/map');
-    expect((await screen.findByRole('alert')).textContent).toContain('Údaje sa nepodarilo načítať.');
-    answers['GET /lamps'] = () => json({ success: true, data: [LAMP] });
-    await user.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
-    expect(await screen.findByRole('button', { name: 'Lampa L-3' })).toBeTruthy();
-  });
-});
 
 describe('the form', () => {
   it('refuses a place outside Myslava and a lamp that does not exist', async () => {
@@ -123,6 +25,7 @@ describe('the form', () => {
     const user = userEvent.setup();
     open('/report?place=48.71,21.2');
     await screen.findByRole('radio', { name: /Skládka alebo odpad/ });
+    expect(screen.getByRole('textbox', { name: 'Opis (nepovinné)' })).toBeTruthy();
     await user.click(send());
     expect(screen.getAllByRole('alert')).toHaveLength(4);
     expect((document.activeElement as HTMLInputElement).name).toBe('category');
@@ -145,11 +48,44 @@ describe('the form', () => {
       consentVersion: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       locale: 'sk',
     });
-    // The page of the sender opens with the same secret, sent in a header and not in the address.
+    // The page of the sender opens with the secret from the answer, sent in a header and not in the address.
     const [url, init] = callsTo('/my-report')[0];
-    expect(init?.headers).toEqual({ 'X-Report-Token': body.get('trackingToken') });
-    expect(String(url)).not.toContain(String(body.get('trackingToken')));
+    expect(init?.headers).toEqual({ 'X-Report-Token': TOKEN });
+    expect(String(url)).not.toContain(TOKEN);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['says that the link is in the mail', () => json({ success: true, data: { ...MINE, linkEmailed: true } }), true],
+    ['offers the link itself when no letter can leave', () => json({ success: true, data: MINE }), false],
+    ['offers the link itself when it cannot find out', () => json({ message: 'down' }, 502), false],
+  ])('%s', async (_name, answer, emailed) => {
+    const user = userEvent.setup();
+    answers['GET /my-report'] = answer;
+    open('/report?place=48.71,21.2');
+    await fillForm(user);
+    await user.click(send());
+    const letter = /^Na adresu jana@example\.test sme vám poslali odkaz/;
+    await screen.findByText(emailed ? letter : 'Uložte si odkaz na túto stránku');
+    expect(screen.queryByText(letter) !== null).toBe(emailed);
+    expect(screen.queryByRole('button', { name: 'Kopírovať odkaz' }) === null).toBe(emailed);
+  });
+
+  it('insists on a phone and an e-mail only when the office checks them', async () => {
+    const user = userEvent.setup();
+    answers['GET /site'] = () =>
+      json({ success: true, data: { ...SITE, contactChecks: { phone: false, email: false } } });
+    open('/report?place=48.71,21.2');
+    await user.click(await screen.findByRole('radio', { name: /Skládka alebo odpad/ }));
+    const phone = screen.getByRole('textbox', { name: 'Telefón (nepovinné)' }) as HTMLInputElement;
+    expect(phone.maxLength).toBe(60);
+    await user.type(phone, 'cez susedu');
+    expect((screen.getByRole('textbox', { name: 'E-mail (nepovinné)' }) as HTMLInputElement).maxLength).toBe(254);
+    await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
+    await user.click(send());
+    expect(await screen.findByRole('heading', { name: 'Hlásenie č. 12' })).toBeTruthy();
+    const body = callsTo('/reports')[0][1]?.body as FormData;
+    expect(Object.fromEntries(body)).toMatchObject({ phone: 'cez susedu', email: '' });
   });
 
   it('repeats a failed attempt under the same number, so the office gets it once', async () => {
@@ -161,13 +97,37 @@ describe('the form', () => {
     await fillForm(user);
     await user.click(send());
     expect((await screen.findByRole('alert')).textContent).toContain('Nepodarilo sa spojiť so serverom.');
-    answers['POST /reports'] = () => json({ success: true, data: { number: 12, duplicate: true } });
+    answers['POST /reports'] = () => json({ success: true, data: { number: 12, token: TOKEN, duplicate: true } });
     await user.click(send());
     expect(await screen.findByText(/^Hlásenie prišlo už pri predošlom pokuse/)).toBeTruthy();
     const attempts = callsTo('/reports').map(([, init]) => (init?.body as FormData).get('attemptId'));
     expect(attempts).toHaveLength(2);
     expect(attempts[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(attempts[1]).toBe(attempts[0]);
+  });
+
+  it('asks about a lamp for words only when nothing in the list fits', async () => {
+    const user = userEvent.setup();
+    open('/report?lamp=3');
+    await screen.findByRole('radio', { name: /Nesvieti$/ });
+    expect(screen.queryByRole('radio', { name: /päta/ })).toBeNull();
+    const words = () => screen.queryByRole('textbox', { name: 'Opis' }) as HTMLTextAreaElement | null;
+    expect(words()).toBeNull();
+    await user.click(screen.getByRole('radio', { name: /Iné/ }));
+    await user.type(screen.getByRole('textbox', { name: /^Telefón/ }), '0905 123 456');
+    await user.type(screen.getByRole('textbox', { name: /^E-mail/ }), 'jana@example.test');
+    await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
+    await user.click(send());
+    expect((await screen.findByRole('alert')).textContent).toBe('Napíšte, čo sa stalo.');
+    expect(document.activeElement).toBe(words());
+    await user.type(words()!, 'Hučí');
+    // Another choice hides the words, so they are not sent behind the back of the person either.
+    await user.click(screen.getByRole('radio', { name: /Nesvieti$/ }));
+    expect(words()).toBeNull();
+    await user.click(send());
+    expect(await screen.findByRole('heading', { name: 'Hlásenie č. 12' })).toBeTruthy();
+    const body = callsTo('/reports')[0][1]?.body as FormData;
+    expect(Object.fromEntries(body)).toMatchObject({ kind: 'lamp', category: 'not_lit', description: '' });
   });
 
   it('shows the refusal of the server at the field it concerns', async () => {

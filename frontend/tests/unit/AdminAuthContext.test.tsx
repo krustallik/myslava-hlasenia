@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { adminAccount } from './support/adminAccount';
 import { AdminAuthProvider, useAdminAuth } from '@admin/context/AdminAuthContext';
 
-const { api } = vi.hoisted(() => ({ api: { me: vi.fn(), login: vi.fn(), logout: vi.fn() } }));
+const { api } = vi.hoisted(() => ({
+  api: { me: vi.fn(), login: vi.fn(), logout: vi.fn(), savePreferences: vi.fn() },
+}));
 vi.mock('@admin/services/adminApi', () => ({ adminApi: api }));
 
 afterEach(() => {
@@ -11,13 +14,17 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const admin = { id: 3, username: 'operator', fullName: 'Light Operator', isMain: true };
+const admin = { ...adminAccount(), id: 3, username: 'operator' };
 
 function AuthProbe() {
   const auth = useAdminAuth();
   return (
     <main>
       <output aria-label="Session">{auth.loading ? 'loading' : (auth.admin?.username ?? 'anonymous')}</output>
+      <output aria-label="Reports open with">{auth.admin?.preferences.reportsView}</output>
+      <button onClick={() => void auth.savePreferences({ hidden: [], reportsView: 'map', lampsView: 'list' })}>
+        Prefer the map
+      </button>
       <button onClick={() => void auth.login('operator', 'synthetic-password').catch(() => undefined)}>Sign in</button>
       <button onClick={() => void auth.refreshAdmin()}>Refresh session</button>
       <button onClick={() => void auth.logout().catch(() => undefined)}>Sign out</button>
@@ -53,6 +60,17 @@ describe('AdminAuthProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByLabelText('Session').textContent).toBe('anonymous'));
     expect(api.logout).toHaveBeenCalledOnce();
+  });
+
+  it('gives the pages the arrangement that the server has kept', async () => {
+    api.me.mockResolvedValueOnce(admin);
+    api.savePreferences.mockImplementation(async (preferences: unknown) => preferences);
+    renderAuth();
+    const view = () => screen.getByLabelText('Reports open with').textContent;
+    await waitFor(() => expect(view()).toBe('list'));
+    fireEvent.click(screen.getByRole('button', { name: 'Prefer the map' }));
+    await waitFor(() => expect(view()).toBe('map'));
+    expect(screen.getByLabelText('Session').textContent).toBe('operator');
   });
 
   it('fails closed on session lookup or login failure and clears a session even if logout fails', async () => {

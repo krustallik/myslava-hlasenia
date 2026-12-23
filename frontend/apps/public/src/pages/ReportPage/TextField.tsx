@@ -3,7 +3,7 @@ import ui from '@/components/ui.module.css';
 import { usePreferences } from '@/i18n/Preferences';
 import styles from './ReportForm.module.css';
 
-interface Props extends Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'autoComplete' | 'inputMode'> {
+interface Props extends Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'autoComplete' | 'maxLength'> {
   name: string;
   label: string;
   hint?: string;

@@ -26,8 +26,8 @@ export const sk = {
     layers: 'Čo chcete vidieť',
     lampLayer: 'Svetlá',
     disorderLayer: 'Neporiadok',
-    lampIntro: 'Vyberte na mape lampu, ktorá nesvieti alebo je poškodená.',
-    disorderIntro: 'Vidíte zle zaparkované auto, odpad alebo spadnutý strom?',
+    lampIntro: 'Kliknite na lampu, ktorá nesvieti alebo je poškodená.',
+    disorderIntro: 'Kliknite na miesto, kde vidíte zle zaparkované auto, odpad alebo spadnutý strom.',
     reportDisorder: 'Nahlásiť neporiadok',
     lamp: 'Lampa',
     reportedLamp: 'Už nahlásená lampa',
@@ -36,7 +36,7 @@ export const sk = {
     alreadyReported: (date: string) =>
       `Porucha tejto lampy je nahlásená od ${date}. Znova ju hláste, len ak viete niečo nové.`,
     period: 'Obdobie',
-    periods: { month: 'Posledný mesiac', 'half-year': 'Posledného pol roka', year: 'Posledný rok', all: 'Všetky' },
+    periods: { month: 'Posledný mesiac', 'half-year': 'Posledný polrok', year: 'Posledný rok', all: 'Všetky' },
     count: (count: number) =>
       count === 0
         ? 'V tomto období nie sú žiadne hlásenia.'
@@ -45,12 +45,24 @@ export const sk = {
     solvedOn: (date: string) => `vyriešené ${date}`,
     officeSays: 'Vyjadrenie úradu',
     photo: (index: number) => `Fotografia ${index}`,
+    hereTitle: 'Je neporiadok tu?',
+    hereHint: 'Ak nie, kliknite na mapu na správne miesto.',
+    outsideTitle: 'Toto miesto je mimo Myslavy',
+    outsideHint: 'Hlásenia prijímame iba z ohraničeného územia.',
     pickTitle: 'Kde to je?',
-    pickHint: 'Posuňte mapu alebo na ňu ťuknite, aby špička značky ukazovala na presné miesto.',
+    pickHint: 'Posuňte mapu alebo na ňu kliknite, aby špička značky ukazovala na presné miesto.',
     pickOutside: 'Toto miesto je mimo Myslavy. Posuňte značku dovnútra ohraničeného územia.',
     pickConfirm: 'Pokračovať',
     cancel: 'Zrušiť',
     myLocation: 'Moja poloha',
+    locationQuestion: {
+      title: 'Ukázať na mape, kde ste?',
+      reason:
+        'Ak práve stojíte pri lampe alebo neporiadku, ktorý chcete nahlásiť, hneď uvidíte, kde na mape to je. Prehliadač sa vás na povolenie ešte spýta.',
+      promise: 'Polohu neukladáme a úradu ju neposielame.',
+      yes: 'Povoliť polohu',
+      no: 'Teraz nie',
+    },
     location: {
       requesting: 'Zisťuje sa vaša poloha…',
       denied: 'Poloha nie je povolená. Nájdite miesto na mape.',
@@ -60,9 +72,7 @@ export const sk = {
       outside: 'Teraz ste mimo Myslavy.',
     },
     dataFailed: 'Údaje sa nepodarilo načítať.',
-    mapFailed: 'Obrázok mapy sa nenačítal. Lampu môžete vybrať podľa čísla na stĺpe.',
-    lampSearch: 'Číslo lampy',
-    lampSearchCount: (count: number) => `Nájdených lámp: ${count}`,
+    mapFailed: 'Obrázok mapy sa nenačítal. Skúste stránku načítať znova.',
   },
 
   form: {
@@ -73,7 +83,10 @@ export const sk = {
     changePlace: 'Zmeniť miesto',
     what: 'Čo sa stalo?',
     description: 'Opis',
-    descriptionHint: 'Napríklad pri ktorom dome alebo odkedy. Nepíšte sem mená ani iné osobné údaje.',
+    descriptionHint: {
+      lamp: 'Napíšte, čo je s lampou. Nepíšte sem mená ani iné osobné údaje.',
+      disorder: 'Napríklad pri ktorom dome alebo odkedy. Nepíšte sem mená ani iné osobné údaje.',
+    },
     optional: 'nepovinné',
     photos: 'Fotografie',
     photosHint: 'Najviac 5. Údaje o mieste a telefóne z nich odstránime.',
@@ -115,6 +128,8 @@ export const sk = {
     title: (number: number) => `Hlásenie č. ${number}`,
     thanks: 'Ďakujeme, hlásenie sme prijali.',
     duplicate: 'Hlásenie prišlo už pri predošlom pokuse, zmeny urobené po ňom v ňom nie sú.',
+    linkEmailed: (email: string) =>
+      `Na adresu ${email} sme vám poslali odkaz, cez ktorý môžete sledovať, ako hlásenie pokračuje. Keď ho uzavrieme, napíšeme vám znova. Ak správu nevidíte, pozrite sa aj do nevyžiadanej pošty (spam).`,
     linkTitle: 'Uložte si odkaz na túto stránku',
     linkHint:
       'Iba cez tento odkaz uvidíte, ako hlásenie pokračuje, a môžete vymazať svoje údaje. Nikomu ho neposielajte.',
@@ -154,11 +169,11 @@ export const sk = {
       ['Kto za ne zodpovedá', 'Prevádzkovateľom je Mestská časť Košice-Myslava. Kontakt je na začiatku tejto stránky.'],
       [
         'Čo a prečo zbierame',
-        'Telefón, e-mail, meno (ak ho uvediete), opis, fotografie a miesto. Potrebujeme ich iba na vybavenie hlásenia. Právnym základom je váš súhlas podľa čl. 6 ods. 1 písm. a) GDPR. Súhlas je dobrovoľný, bez neho však hlásenie cez túto stránku neprijmeme.',
+        'Telefón, e-mail a meno (ak ich uvediete), opis, fotografie a miesto. Potrebujeme ich iba na vybavenie hlásenia: na e-mail vám príde potvrdenie s odkazom na hlásenie a správa, keď ho uzavrieme. Právnym základom je váš súhlas podľa čl. 6 ods. 1 písm. a) GDPR. Súhlas je dobrovoľný, bez neho však hlásenie cez túto stránku neprijmeme.',
       ],
       [
         'Kto ich uvidí',
-        'Zamestnanci miestneho úradu, ktorí hlásenia vybavujú, a správca servera. Nikomu inému ich neposielame a nerozhodujeme podľa nich automaticky.',
+        'Zamestnanci miestneho úradu, ktorí hlásenia vybavujú, a správca servera. Správy pre vás doručuje poskytovateľ e-mailovej schránky, z ktorej odchádzajú. Nikomu inému údaje neposielame a nerozhodujeme podľa nich automaticky.',
       ],
       [
         'Čo je verejné',
@@ -174,7 +189,7 @@ export const sk = {
       ],
       [
         'Technické údaje',
-        'Stránka nepoužíva cookies na sledovanie. V prehliadači si pamätá jazyk, vzhľad a rozpísané hlásenie, kým kartu nezavriete. Obrázok mapy sa načítava zo serverov OpenStreetMap, ktoré pritom vidia vašu IP adresu. Náš server si IP adresu krátko pamätá na ochranu pred zneužitím.',
+        'Stránka nepoužíva cookies na sledovanie; počítame iba, koľkokrát za deň ju niekto otvoril, nie kto. V prehliadači si pamätá jazyk, vzhľad a rozpísané hlásenie, kým kartu nezavriete. Ak povolíte polohu, na mape ju ukáže iba váš prehliadač, nám ju neposiela. Obrázok mapy sa načítava zo serverov OpenStreetMap, ktoré pritom vidia vašu IP adresu. Náš server si IP adresu krátko pamätá na ochranu pred zneužitím.',
       ],
     ],
   },

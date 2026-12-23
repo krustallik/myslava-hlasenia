@@ -4,7 +4,7 @@ import type { Area, Position } from '@shared/map/area';
 import { PlacePreview } from '@shared/map/PlacePreview';
 import type { ReportKind } from '@shared/reportNames';
 import { ApiError } from '@/api/client';
-import type { Lamp } from '@/api/mapData';
+import type { ContactChecks, Lamp } from '@/api/mapData';
 import { sendReport } from '@/api/reports';
 import ui from '@/components/ui.module.css';
 import { CONSENT_VERSION } from '@/config/office';
@@ -13,7 +13,15 @@ import { CategoryField } from './CategoryField';
 import { ContactFields } from './ContactFields';
 import { forgetDraft, readDraft, saveDraft } from './draft';
 import { PhotosField } from './PhotosField';
-import { explainRefusal, FIELD_ORDER, findErrors, type ErrorName, type Field, type ReportValues } from './reportRules';
+import {
+  asksForWords,
+  explainRefusal,
+  FIELD_ORDER,
+  findErrors,
+  type ErrorName,
+  type Field,
+  type ReportValues,
+} from './reportRules';
 import { TextField } from './TextField';
 import styles from './ReportForm.module.css';
 import { usePhotos } from './usePhotos';
@@ -24,10 +32,11 @@ interface Props {
   position: Position;
   /** Only of a lamp report. */
   lamp: Lamp | null;
+  checks: ContactChecks;
   choosePlace: string;
 }
 
-export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
+export function ReportForm({ kind, area, position, lamp, checks, choosePlace }: Props) {
   const { locale, theme, messages, formatDate } = usePreferences();
   const text = messages.form;
   const navigate = useNavigate();
@@ -40,6 +49,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
   const photos = usePhotos();
   const photosLost = draft.photoCount > 0 && photos.photos.length === 0;
   const { latitude, longitude } = lamp ?? position;
+  const withWords = asksForWords(kind, values.category);
 
   const sent = useRef(false);
   useEffect(() => {
@@ -72,7 +82,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
     event.preventDefault();
     if (sending || photos.loading) return;
     setRefusal(null);
-    const found = findErrors(values);
+    const found = findErrors(kind, values, checks);
     if (Object.keys(found).length > 0) {
       showErrors(found);
       return;
@@ -84,20 +94,19 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
           kind,
           category: values.category,
           ...(lamp ? { lightPointId: String(lamp.id) } : { latitude: String(latitude), longitude: String(longitude) }),
-          description: values.description,
+          description: withWords ? values.description : '',
           name: values.name,
           phone: values.phone,
           email: values.email,
           consentVersion: CONSENT_VERSION,
           locale,
           attemptId: draft.attemptId,
-          trackingToken: draft.trackingToken,
         },
         photos: photos.photos.map(({ file }) => file),
       });
       sent.current = true;
       forgetDraft();
-      await navigate(`/moje#${draft.trackingToken}`, { replace: true, state: { receipt } });
+      await navigate(`/moje#${receipt.token}`, { replace: true, state: { receipt } });
     } catch (error) {
       setSending(false);
       const { error: name, field } = explainRefusal(
@@ -111,16 +120,15 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
   };
 
   const say = (field: Field) => (errors[field] ? text.errors[errors[field]] : undefined);
-  const label = lamp ? messages.map.lampNumber(lamp.number) : messages.mine.place;
   return (
     <form ref={form} className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
       <p className={styles.danger}>{text.danger}</p>
       <section className={ui.card} aria-label={messages.mine.place}>
         <div className={ui.preview}>
-          <PlacePreview area={area} theme={theme} point={{ id: 0, latitude, longitude, look: 'lamp', label }} />
+          <PlacePreview area={area} theme={theme} place={{ latitude, longitude }} />
         </div>
         <div className={styles.place}>
-          {lamp && <strong>{label}</strong>}
+          {lamp && <strong>{messages.map.lampNumber(lamp.number)}</strong>}
           <Link to={choosePlace}>{text.changePlace}</Link>
         </div>
         {lamp?.reportedAt && <p className={ui.muted}>{messages.map.alreadyReported(formatDate(lamp.reportedAt))}</p>}
@@ -134,20 +142,22 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
             error={say('category')}
             onChange={(category) => change({ category })}
           />
-          <TextField
-            name="description"
-            label={text.description}
-            hint={text.descriptionHint}
-            value={values.description}
-            error={say('description')}
-            required={values.category === 'other'}
-            multiline
-            onChange={(description) => change({ description })}
-          />
+          {withWords && (
+            <TextField
+              name="description"
+              label={text.description}
+              hint={text.descriptionHint[kind]}
+              value={values.description}
+              error={say('description')}
+              required={values.category === 'other'}
+              multiline
+              onChange={(description) => change({ description })}
+            />
+          )}
           {photosLost && <p className={ui.muted}>{text.photosLost}</p>}
           <PhotosField {...photos} />
         </section>
-        <ContactFields values={values} say={say} onChange={change} />
+        <ContactFields values={values} checks={checks} say={say} onChange={change} />
         {refusal && (
           <p className={ui.error} role="alert">
             {text.errors[refusal]}

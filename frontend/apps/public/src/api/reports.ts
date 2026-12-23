@@ -7,6 +7,8 @@ const SEND_TIMEOUT_MS = 120_000;
 
 export interface Receipt {
   number: number;
+  /** The secret of the page where the sender follows the report. */
+  token: string;
   /** The server already had this form from an earlier attempt. */
   duplicate: boolean;
 }
@@ -39,6 +41,8 @@ export interface MyReport extends Position {
   personalDataRemovedAt: string | null;
   photos: string[];
   history: Array<{ at: string; status: ReportStatus }>;
+  /** A letter with the link to this page has left, or is just leaving. */
+  linkEmailed: boolean;
 }
 
 /** In a header, not in the address: addresses are written to the logs of servers. */

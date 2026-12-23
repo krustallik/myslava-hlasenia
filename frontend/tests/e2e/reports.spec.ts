@@ -26,12 +26,22 @@ async function signIn(page: Page, path: string) {
   await page.getByRole('button', { name: 'Prihlásiť sa' }).click();
 }
 
-async function findLamp(page: Page) {
-  await page.getByLabel('Číslo lampy').fill('seed-1');
-  await page
-    .getByRole('button', { name: /E2E-SEED-1/ })
-    .first()
-    .click();
+const mapOf = (page: Page) => page.getByRole('region', { name: 'Mapa Myslavy' });
+const window = (page: Page, name: string | RegExp) => mapOf(page).getByRole('dialog', { name });
+
+/** The map asks for the position at the entrance; most visitors of these tests do not want to share it. */
+async function openMap(page: Page, path = '/map') {
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Teraz nie' }).click();
+}
+
+async function openLamp(page: Page) {
+  const lamp = page.getByRole('button', { name: /^Lampa E2E-SEED-1/ });
+  const circle = mapOf(page).locator('[class*=cluster]').first();
+  await expect(lamp.or(circle).first()).toBeVisible();
+  // Lamps next to each other are one circle until somebody comes closer.
+  if (!(await lamp.isVisible())) await circle.click();
+  await lamp.click();
 }
 
 async function fillContact(page: Page) {
@@ -47,11 +57,17 @@ test('a disorder goes from the map to the office, back to the map, and its sende
 }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/map$/);
+  const question = page.getByRole('dialog', { name: 'Ukázať na mape, kde ste?' });
+  await expect(question).toBeVisible();
+  await axe(page);
+  await question.getByRole('button', { name: 'Teraz nie' }).click();
   await page.getByRole('radio', { name: 'Neporiadok' }).click();
   await expect(page.getByText('V tomto období nie sú žiadne hlásenia.')).toBeVisible();
+  // One click on the map is enough, wherever it is.
+  await mapOf(page).click();
+  await expect(window(page, 'Je neporiadok tu?')).toBeVisible();
   await axe(page);
-  await page.getByRole('button', { name: 'Nahlásiť neporiadok' }).click();
-  await page.getByRole('button', { name: 'Pokračovať' }).click();
+  await window(page, 'Je neporiadok tu?').getByRole('button', { name: 'Nahlásiť neporiadok' }).click();
   await expect(page).toHaveURL(/\/report\?place=/);
 
   await page.getByRole('button', { name: 'Odoslať hlásenie' }).click();
@@ -73,7 +89,7 @@ test('a disorder goes from the map to the office, back to the map, and its sende
   // Everybody sees where and what, but not the words, the photographs or the contact.
   await page.goto('/map?layer=disorder');
   await page.getByRole('button', { name: /^Skládka alebo odpad, Nové/ }).click();
-  await expect(page.getByText(/Nahlásené \d/)).toBeVisible();
+  await expect(window(page, /Skládka alebo odpad/).getByText(/Nahlásené \d/)).toBeVisible();
   await expect(page.getByText('Pohovka pri potoku')).toHaveCount(0);
 
   const admin = await context.newPage();
@@ -87,10 +103,15 @@ test('a disorder goes from the map to the office, back to the map, and its sende
   await axe(admin);
   await admin.getByRole('checkbox', { name: 'Na mape', exact: true }).first().click();
   await expect(admin.getByText(/^Fotografia zverejnená/)).toBeVisible();
-  await admin.getByRole('checkbox', { name: /^Zverejniť opis/ }).check();
-  await admin.getByRole('radio', { name: 'Vyriešené' }).click();
-  await admin.getByRole('textbox', { name: /^Vyjadrenie úradu/ }).fill('Odviezli sme ju.');
-  await admin.getByRole('button', { name: 'Uložiť zmeny' }).click();
+  await admin.getByRole('checkbox', { name: /^Ukázať opis na mape/ }).click();
+  await expect(admin.getByText(/^Opis zverejnený/)).toBeVisible();
+  // One step after another: the page says what to do now and what it will cause.
+  await admin.getByRole('button', { name: 'Začať riešiť' }).click();
+  await expect(admin.getByText('Pracuje sa na tom')).toBeVisible();
+  await admin.getByRole('button', { name: 'Označiť ako vyriešené' }).click();
+  await admin.getByRole('textbox', { name: /^Správa pre obyvateľa/ }).fill('Odviezli sme ju.');
+  await axe(admin);
+  await admin.getByRole('button', { name: 'Uzavrieť hlásenie' }).click();
   await expect(admin.getByText(/^Stav: Vyriešené/)).toBeVisible();
 
   await page.reload();
@@ -119,10 +140,11 @@ test('a disorder goes from the map to the office, back to the map, and its sende
   ).toBe(false);
 });
 
-test('a lamp is found by its number and shown as reported to the next visitor', async ({ page }) => {
-  await page.goto('/map');
-  await findLamp(page);
-  await page.getByRole('link', { name: 'Nahlásiť poruchu' }).click();
+test('a lamp is chosen on the map and shown as reported to the next visitor', async ({ page }) => {
+  await openMap(page);
+  await openLamp(page);
+  await axe(page);
+  await window(page, 'Lampa E2E-SEED-1').getByRole('link', { name: 'Nahlásiť poruchu' }).click();
   await page
     .getByRole('radio', { name: /Nesvieti/ })
     .first()
@@ -133,17 +155,41 @@ test('a lamp is found by its number and shown as reported to the next visitor', 
   await expect(page.getByLabel(/^E-mail/)).toHaveValue('jana@example.test');
   await page.getByRole('button', { name: 'Odoslať hlásenie' }).click();
   await expect(page.getByText('Ďakujeme, hlásenie sme prijali.')).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('myslava-draft'))).toBeNull();
   await page.goto('/map');
-  await findLamp(page);
+  await openLamp(page);
   await expect(page.getByRole('button', { name: /E2E-SEED-1, už nahlásená/ })).toBeVisible();
+  await expect(window(page, 'Lampa E2E-SEED-1').getByText(/je nahlásená od/)).toBeVisible();
 });
 
-test('a place outside Myslava cannot be chosen', async ({ page }) => {
-  await page.goto('/map?layer=disorder&pick=1');
-  const map = page.getByRole('region', { name: 'Mapa Myslavy' });
+test('the map shows where the device is, once its owner agrees', async ({ page, context }) => {
+  await context.setGeolocation({ latitude: 48.7075, longitude: 21.2045 });
+  await page.goto('/map');
+  const question = page.getByRole('dialog', { name: 'Ukázať na mape, kde ste?' });
+  await expect(question).toBeVisible();
+  const device = mapOf(page).locator('path[class*=device]');
+  await expect(device).toHaveCount(0);
+  await context.grantPermissions(['geolocation']);
+  await question.getByRole('button', { name: 'Povoliť polohu' }).click();
+  await expect(device).toBeVisible();
+  const map = (await mapOf(page).boundingBox())!;
+  const middle = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
+  await expect(async () => {
+    const dot = (await device.boundingBox())!;
+    expect(Math.abs(dot.x + dot.width / 2 - middle.x)).toBeLessThan(4);
+    expect(Math.abs(dot.y + dot.height / 2 - middle.y)).toBeLessThan(4);
+  }).toPass();
+  // The browser remembers the answer, so the next visit does not ask.
+  await page.reload();
+  await expect(device).toBeVisible();
+  await expect(question).toHaveCount(0);
+});
+
+test('a place can be chosen by moving the map, but not outside Myslava', async ({ page }) => {
+  await openMap(page, '/map?layer=disorder');
+  await page.getByRole('button', { name: 'Nahlásiť neporiadok' }).click();
   await expect(page.getByRole('button', { name: 'Pokračovať' })).toBeEnabled();
-  const box = (await map.boundingBox())!;
+  const box = (await mapOf(page).boundingBox())!;
   // To the west until the border is crossed.
   for (let step = 0; step < 8; step += 1) {
     await page.mouse.click(box.x + 40, box.y + box.height / 2);
@@ -151,6 +197,15 @@ test('a place outside Myslava cannot be chosen', async ({ page }) => {
   }
   await expect(page.getByText(/^Toto miesto je mimo Myslavy/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pokračovať' })).toBeDisabled();
+  // Back again, the last step with an arrow of the keyboard.
+  await expect(async () => {
+    await page.mouse.click(box.x + box.width - 40, box.y + box.height / 2);
+    await expect(page.getByRole('button', { name: 'Pokračovať' })).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  await mapOf(page).locator('.leaflet-container').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Pokračovať' }).click();
+  await expect(page).toHaveURL(/\/report\?place=/);
 });
 
 test('the public pages fit a small phone in both languages and themes', async ({ page }) => {
@@ -166,6 +221,7 @@ test('the public pages fit a small phone in both languages and themes', async ({
     '/report?place=48.7125,21.1985',
   ]) {
     await page.goto(path);
+    if (path === '/map') await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByText(/Loading/)).toHaveCount(0);
@@ -175,14 +231,89 @@ test('the public pages fit a small phone in both languages and themes', async ({
 });
 
 test('the reports of the admin fit a phone, and their map opens a report', async ({ page }) => {
+  // The filter of the address is kept through signing in.
   await signIn(page, '/reports?status=all');
-  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  // The solved disorder is not among the open reports, so the lamp stands alone on the map.
+  await page.getByRole('combobox', { name: 'Stav' }).selectOption({ label: 'Nevybavené' });
+  await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.getByRole('button', { name: 'Mapa' }).click();
-  // The solved disorder is not among the open reports, so the lamp stands alone.
   await page.getByRole('button', { name: /^Č\. \d+: .*lampa E2E-SEED-1/ }).click();
+  const above = page.getByRole('region', { name: 'Mapa hlásení' }).getByRole('dialog');
+  await expect(above.getByRole('link', { name: '+421905123456' })).toBeVisible();
+  await axe(page);
+  await above.getByRole('link', { name: 'Otvoriť a vybaviť' }).click();
   await expect(page.getByRole('link', { name: 'E2E-SEED-1' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await axe(page);
+});
+
+test('the statistics count every opening of the site and lead to the reports they count', async ({ page, context }) => {
+  const site = await context.newPage();
+  const open = async () => {
+    const counted = site.waitForResponse((response) => response.url().endsWith('/api/visits'));
+    await site.goto('/info');
+    expect((await counted).status()).toBe(204);
+  };
+  const visits = page.getByRole('region', { name: 'Návštevy stránky' }).getByText(/tento mesiac/);
+  const count = async () => Number((await visits.innerText()).split(' ')[0]);
+  await open();
+  await signIn(page, '/statistics');
+  const before = await count();
+
+  // The same page loaded again is still the same visit.
+  await open();
+  await site.reload();
+  await expect(site.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.reload();
+  expect(await count()).toBe(before + 1);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByText('Čísla po mesiacoch').click();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    await axe(page);
+  }
+  const kinds = page.getByRole('region', { name: 'Poruchy lámp' });
+  await expect(kinds.getByRole('link')).toHaveText([/Nesvieti\s*1$/]);
+  await kinds.getByRole('link').click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody tr')).toContainText('E2E-SEED-1');
+});
+
+test('the settings hold for the pages of the office and for the form of the residents', async ({ page }) => {
+  await signIn(page, '/settings');
+  await page.setViewportSize({ width: 360, height: 800 });
+  const card = (name: string) => page.getByRole('region', { name });
+  const start = card('Čo ukazuje Prehľad');
+  await start.getByLabel('Import svetelných bodov').uncheck();
+  await expect(start.getByRole('status')).toHaveText('Uložené.');
+  const views = card('Čím sa stránky otvoria');
+  await views.getByRole('group', { name: 'Hlásenia' }).getByRole('button', { name: 'Mapa' }).click();
+  await expect(views.getByRole('status')).toHaveText('Uložené.');
+  const form = card('Formulár pre obyvateľov');
+  await form.getByLabel('Kontrolovať telefónne číslo').uncheck();
+  await form.getByLabel('Kontrolovať e-mail').uncheck();
+  await expect(form.getByRole('status')).toHaveText('Uložené.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await axe(page);
+
+  // Opened anew, so it is the server that remembers.
+  await page.goto(`${ADMIN_ORIGIN}/`);
+  await expect(page.getByRole('heading', { name: 'Najnovšie hlásenia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Import svetelných bodov' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Nevybavené hlásenia' }).click();
+  await expect(page.getByRole('region', { name: 'Mapa hlásení' })).toBeVisible();
+
+  await page.goto('/report?place=48.7125,21.1985');
+  await page.getByRole('radio', { name: /Vandalizmus/ }).check();
+  await expect(page.getByLabel('Telefón (nepovinné)')).toBeVisible();
+  await expect(page.getByLabel('E-mail (nepovinné)')).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Súhlasím/ }).check();
+  await page.getByRole('button', { name: 'Odoslať hlásenie' }).click();
+  await expect(page.getByRole('heading', { name: /^Hlásenie č\. \d+$/ })).toBeVisible();
+  await expect(page.getByText('Uložte si odkaz na túto stránku')).toBeVisible();
 });

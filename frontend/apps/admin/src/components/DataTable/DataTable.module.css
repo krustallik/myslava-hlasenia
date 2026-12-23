@@ -46,6 +46,9 @@
 .table tbody tr:hover {
   background: var(--color-hover-bg);
 }
+.table .opens {
+  cursor: pointer;
+}
 .table tbody tr:focus-within {
   outline: 3px solid var(--color-primary);
   outline-offset: -3px;
@@ -114,6 +117,7 @@
   .table td {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 0.1rem;
     min-width: 0;
     padding: 0;

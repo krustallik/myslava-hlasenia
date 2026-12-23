@@ -1,18 +1,34 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { adminAccount } from './support/adminAccount';
 import { AdminDashboardPage } from '@admin/pages/AdminDashboardPage/AdminDashboardPage';
+import type { AdminUser } from '@admin/types/admin';
 
-const { getDashboardOverview, getRetention, setRetention } = vi.hoisted(() => ({
+const { getDashboardOverview, auth } = vi.hoisted(() => ({
   getDashboardOverview: vi.fn(),
-  getRetention: vi.fn(),
-  setRetention: vi.fn(),
+  auth: { admin: null as AdminUser | null },
 }));
-vi.mock('@admin/services/adminApi', () => ({ adminApi: { getDashboardOverview, getRetention, setRetention } }));
+vi.mock('@admin/services/adminApi', () => ({ adminApi: { getDashboardOverview } }));
+vi.mock('@admin/context/AdminAuthContext', () => ({ useAdminAuth: () => auth }));
 
-const OVERVIEW = { lamps: 255, newReports: 2, inProgress: 6, lampMonth: 12, disorderMonth: 31, recent: [] };
+const OVERVIEW = {
+  lamps: 255,
+  newReports: 2,
+  inProgress: 6,
+  lampMonth: 12,
+  disorderMonth: 31,
+  visitsMonth: 340,
+  recent: [],
+  mail: 'off',
+};
+const open = () =>
+  render(
+    <MemoryRouter>
+      <AdminDashboardPage />
+    </MemoryRouter>,
+  );
 
 afterEach(() => {
   cleanup();
@@ -20,24 +36,20 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  setRetention.mockReset();
+  auth.admin = adminAccount();
   getDashboardOverview.mockResolvedValue(OVERVIEW);
-  getRetention.mockResolvedValue({ days: 730, min: 30, max: 730, limitDays: 730 });
 });
 
 describe('AdminDashboardPage', () => {
   it('shows what waits for the office, each number leading to the same reports', async () => {
-    render(
-      <MemoryRouter>
-        <AdminDashboardPage />
-      </MemoryRouter>,
-    );
+    open();
     await screen.findByRole('group', { name: 'Súhrnné údaje' });
     for (const [name, target] of [
       ['Nové hlásenia2', '/reports?status=new'],
       ['Rieši sa6', '/reports?status=in_progress'],
       ['Lampy za mesiac12', '/reports?kind=lamp&period=month&status=all'],
       ['Neporiadok za mesiac31', '/reports?kind=disorder&period=month&status=all'],
+      ['Návštevy za mesiac340', '/statistics'],
     ]) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(target);
     }
@@ -45,32 +57,35 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByRole('heading', { name: 'Import svetelných bodov' })).toBeTruthy();
   });
 
-  it('asks before a shorter time deletes personal data, and refuses a number outside the limits', async () => {
-    const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-    setRetention.mockResolvedValue({ days: 60, min: 30, max: 730, limitDays: 730 });
-    render(
-      <MemoryRouter>
-        <AdminDashboardPage />
-      </MemoryRouter>,
-    );
-    const days = await screen.findByLabelText('Vymazať po uzavretí hlásenia (dni)');
-    const save = screen.getByRole('button', { name: 'Uložiť' }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+  it('leaves out what its administrator has hidden, and says where to bring it back', async () => {
+    auth.admin = adminAccount({ hidden: ['lamp_month', 'recent'] });
+    const view = open();
+    const numbers = within(await screen.findByRole('group', { name: 'Súhrnné údaje' }));
+    expect(numbers.getAllByRole('link')).toHaveLength(4);
+    expect(screen.queryByRole('link', { name: /^Lampy za mesiac/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Najnovšie hlásenia' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Import svetelných bodov' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Nastaveniach' }).getAttribute('href')).toBe('/settings');
+    view.unmount();
 
-    await user.clear(days);
-    await user.type(days, '29');
-    await user.click(save);
-    expect(screen.getByRole('alert').textContent).toBe('Zadajte celé číslo od 30 do 730.');
+    auth.admin = adminAccount({
+      hidden: ['new', 'in_progress', 'lamp_month', 'disorder_month', 'visits_month', 'recent', 'import'],
+    });
+    open();
+    expect(await screen.findByText(/^Všetko z tejto stránky ste skryli\./)).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Súhrnné údaje' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Nastaveniach' })).toBeTruthy();
+  });
 
-    await user.clear(days);
-    await user.type(days, '60');
-    await user.click(save);
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(setRetention).not.toHaveBeenCalled();
-    await user.click(save);
-    await waitFor(() => expect(setRetention).toHaveBeenCalledWith(60));
-    expect(await screen.findByText('Uložené.')).toBeTruthy();
+  it('warns that residents get no letters only when something is broken', async () => {
+    const warning = () => screen.queryByText(/^E-maily obyvateľom neodchádzajú\./);
+    const view = open();
+    await screen.findByRole('group', { name: 'Súhrnné údaje' });
+    expect(warning()).toBeNull();
+    view.unmount();
+    getDashboardOverview.mockResolvedValue({ ...OVERVIEW, mail: 'broken' });
+    open();
+    await waitFor(() => expect(warning()).toBeTruthy());
   });
 
   it.each([
@@ -78,11 +93,7 @@ describe('AdminDashboardPage', () => {
     [{ status: 503 }, 'Prehľad sa nepodarilo načítať'],
   ])('shows a safe dashboard error for failed API responses', async (failure, message) => {
     getDashboardOverview.mockRejectedValueOnce(failure);
-    render(
-      <MemoryRouter>
-        <AdminDashboardPage />
-      </MemoryRouter>,
-    );
+    open();
     expect((await screen.findByRole('alert')).textContent).toContain(message);
     expect(screen.queryByRole('group', { name: 'Súhrnné údaje' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Skúsiť znova' })).toBeTruthy();
@@ -95,11 +106,7 @@ describe('AdminDashboardPage', () => {
         resolve = done;
       }),
     );
-    render(
-      <MemoryRouter>
-        <AdminDashboardPage />
-      </MemoryRouter>,
-    );
+    open();
     expect(screen.getByRole('status').textContent).toContain('Načítavam prehľad');
     resolve(OVERVIEW);
     await waitFor(() => expect(screen.queryByText(/Načítavam prehľad/)).toBeNull());

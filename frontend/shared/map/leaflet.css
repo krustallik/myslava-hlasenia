@@ -1,0 +1,2 @@
+/* In a layer, so that every style of ours is stronger. Otherwise Leaflet repaints links and texts inside its windows. */
+@import 'leaflet/dist/leaflet.css' layer(leaflet);

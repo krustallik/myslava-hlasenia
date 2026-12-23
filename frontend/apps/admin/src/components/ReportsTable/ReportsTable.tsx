@@ -52,5 +52,5 @@ interface Props {
 }
 
 export function ReportsTable({ rows, sort, busy }: Props) {
-  return <DataTable columns={COLUMNS} rows={rows} rowKey={({ id }) => id} sort={sort} busy={busy} />;
+  return <DataTable columns={COLUMNS} rows={rows} rowKey={({ id }) => id} sort={sort} busy={busy} rowsOpen />;
 }
