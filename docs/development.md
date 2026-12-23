@@ -21,6 +21,13 @@ For the backend: `docker compose up -d migrations`, then in `backend` `npm ci` a
 
 `docker compose down` stops it and keeps the data. With `-v` it also deletes the database.
 
+Letters are not sent here. To see them, start a program that catches them on this computer, for example
+[Mailpit](https://mailpit.axllent.org), and in `backend` with the same `DB_…`:
+
+```sh
+SMTP_HOST=127.0.0.1 SMTP_PORT=1025 MAIL_FROM=office@example.test PUBLIC_ORIGIN=http://localhost:5273 npx tsx src/scripts/mailer.ts
+```
+
 ## Folders
 
 ```text
@@ -33,7 +40,7 @@ backend/src              the server, see architecture.md
 backend/tests            unit tests and tests with a real database
 database/production      roles, rights and copies of the database
 database/import-examples example files for the import
-scripts/deploy           release, restore, access link
+scripts/deploy           release, restore, access link, mailbox
 scripts/quality          checks of unused styles, secrets and images
 ```
 
@@ -87,8 +94,11 @@ checksum and must not change.
 **Change a text of the public site.** `frontend/apps/public/src/i18n/sk.ts` and `en.ts`; TypeScript reports a missing one. For the
 text about personal data see [security.md](security.md#before-the-site-opens).
 
+**Change a letter.** `backend/src/services/emails/emailText.ts`, in both languages. Nothing written in the form may be in it.
+
 **Add a kind of report.** The code in `backend/src/domain/reportRules.ts`, its names and picture in
-`frontend/shared/reportNames.ts`. The database accepts any code, so an old one can be renamed but should not be removed.
+`frontend/shared/reportNames.ts`. To remove one, move its reports to another in a migration, as `0002` does.
 
 **Use it for another municipality.** Replace `backend/src/data/myslava.geojson` with one polygon in WGS 84; the map, the check of
-places and the import follow it. Then the contact in `config/office.ts`, the texts, and the names in `index.html` of both sites.
+places and the import follow it. Then the contact in `config/office.ts` of the public site and of the server, the texts, and the
+names in `index.html` and the icons in `public` of both sites.

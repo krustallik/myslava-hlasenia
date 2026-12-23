@@ -10,7 +10,7 @@ const ACTIONS: Record<string, string> = {
   status_changed: 'Stav',
   // Until December 2026 the office could do this.
   category_changed: 'Zmenené, čo sa stalo',
-  public_note_changed: 'Zmenené vyjadrenie úradu',
+  public_note_changed: 'Zmenená správa pre obyvateľa',
   description_published: 'Opis zverejnený',
   description_hidden: 'Opis skrytý',
   photo_published: 'Fotografia zverejnená',

@@ -23,6 +23,25 @@ df -h                                  # is the disk full?
 | It stopped after a release | [Return to the previous version](#return-to-the-previous-version) |
 | The disk is full | `docker system df`; `docker builder prune` removes old build data. Then lower `BACKUP_DAYS`. Keep the files `lamps-….csv` |
 
+## Letters do not leave
+
+The settings in the administration say whether residents get their letters and why not. On the server:
+
+```sh
+docker logs --tail 20 myslava-mailer-1
+scripts/deploy/mail.sh test <your address>
+```
+
+| What you see | What to do |
+|---|---|
+| `Letters wait: EAUTH` | The mail server refuses the name or the password: somebody changed it, or removed the app password at Google. Give the new one to `scripts/deploy/mail.sh on` |
+| `Letters wait: ESOCKET`, `EDNS`, `ETIMEDOUT`, `ECONNECTION` | The mail server does not answer. Every 15 minutes at the latest it is tried again |
+| `Letters wait: EENVELOPE` | The mail server does not let this mailbox send from the address in `MAIL_FROM`. Run `scripts/deploy/mail.sh on` again |
+| There is no such container | No mailbox is set up: `scripts/deploy/mail.sh on` |
+| It works, but a resident got nothing | The history of the report says what became of the letter. If it was sent, it is among spam or the address is of somebody else |
+
+Letters that wait leave by themselves once the mailbox works again, unless they are older than 7 days.
+
 ## Return to the previous version
 
 ```sh
@@ -75,7 +94,8 @@ Change it in `/srv/myslava/.env`, then run `scripts/deploy/release.sh /srv/mysla
 
 | Setting | Note |
 |---|---|
-| `JWT_SECRET` | Generate with `openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '='`. Everybody signs in again |
+| `JWT_SECRET` | Generate with `openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '='`. Everybody signs in again. Private links that residents have keep working, but letters about older reports come without one |
+| `SMTP_*`, `MAIL_FROM` | Not by hand: `scripts/deploy/mail.sh on` tries the new ones first |
 | `MAP_*` | Nothing else to do |
 | `DB_…_PASSWORD` | Change it in the database first: `myslava exec db psql -U postgres -c '\password myslava_runtime'` (`myslava_migrator`, `myslava_bootstrap`, `postgres`) |
 | Key for releases | `ssh-keygen` a new one, run `scripts/deploy/prepare-server.sh <new public key>`, replace `DEPLOY_SSH_KEY` on GitHub |
@@ -88,6 +108,7 @@ Change it in `/srv/myslava/.env`, then run `scripts/deploy/release.sh /srv/mysla
 | Every month | Dependabot opens pull requests with updates. If all checks are green, merge them |
 | Every month | Update the system of the server (`apt upgrade`) and restart it |
 | Every half year | Try to restore a copy on another computer |
+| Every half year | Look whether the mailbox keeps copies of sent letters, as Gmail does, and delete the old ones: they hold addresses of residents and their private links |
 | Every year | Look at the updates that [`dependabot.yml`](../.github/dependabot.yml) leaves out; the reasons stand there |
 | By December 2027 | Move to Express 5; version 4 stops getting fixes |
 | By April 2028 | Move to a newer Node.js; version 24 stops getting fixes |
