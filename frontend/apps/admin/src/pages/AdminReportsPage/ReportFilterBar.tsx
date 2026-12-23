@@ -1,33 +1,13 @@
 import type { ReactNode } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { REPORT_CATEGORIES } from '@shared/reportNames';
+import { SelectField } from '@admin/components/SelectField/SelectField';
+import { PERIODS } from '@admin/config/periods';
 import shared from '@admin/styles/adminShared.module.css';
 import type { ReportFilters } from '@admin/types/reports';
 import { updateAdminQuery } from '@admin/utils/adminUrlState';
 import styles from './AdminReportsPage.module.css';
-import { KINDS, PERIODS, STATUSES } from './reportFilters';
-
-interface SelectProps {
-  label: string;
-  value: string;
-  options: ReadonlyArray<readonly [value: string, name: string]>;
-  onChange: (value: string) => void;
-}
-
-function Select({ label, value, options, onChange }: SelectProps) {
-  return (
-    <label className={shared.selectField}>
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map(([option, name]) => (
-          <option key={option} value={option}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+import { KINDS, STATUSES } from './reportFilters';
 
 interface Props {
   filters: ReportFilters;
@@ -53,15 +33,15 @@ export function ReportFilterBar({ filters, search, onSearch, setParams, children
           onChange={(event) => onSearch(event.target.value)}
         />
       </label>
-      <Select label="Stav" value={status} options={STATUSES} onChange={(value) => change({ status: value })} />
-      <Select
+      <SelectField label="Stav" value={status} options={STATUSES} onChange={(value) => change({ status: value })} />
+      <SelectField
         label="Druh"
         value={kind ?? ''}
         options={KINDS}
         onChange={(value) => change({ kind: value || null, category: null })}
       />
       {kind && (
-        <Select
+        <SelectField
           label="Čo sa stalo"
           value={category}
           options={[
@@ -71,7 +51,7 @@ export function ReportFilterBar({ filters, search, onSearch, setParams, children
           onChange={(value) => change({ category: value || null })}
         />
       )}
-      <Select
+      <SelectField
         label="Obdobie"
         value={period}
         options={PERIODS}

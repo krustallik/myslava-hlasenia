@@ -19,6 +19,7 @@ const OVERVIEW = {
   inProgress: 6,
   lampMonth: 12,
   disorderMonth: 31,
+  visitsMonth: 340,
   recent: [],
   mail: 'off',
 };
@@ -48,6 +49,7 @@ describe('AdminDashboardPage', () => {
       ['Rieši sa6', '/reports?status=in_progress'],
       ['Lampy za mesiac12', '/reports?kind=lamp&period=month&status=all'],
       ['Neporiadok za mesiac31', '/reports?kind=disorder&period=month&status=all'],
+      ['Návštevy za mesiac340', '/statistics'],
     ]) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(target);
     }
@@ -59,7 +61,7 @@ describe('AdminDashboardPage', () => {
     auth.admin = adminAccount({ hidden: ['lamp_month', 'recent'] });
     const view = open();
     const numbers = within(await screen.findByRole('group', { name: 'Súhrnné údaje' }));
-    expect(numbers.getAllByRole('link')).toHaveLength(3);
+    expect(numbers.getAllByRole('link')).toHaveLength(4);
     expect(screen.queryByRole('link', { name: /^Lampy za mesiac/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Najnovšie hlásenia' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Import svetelných bodov' })).toBeTruthy();
@@ -67,7 +69,7 @@ describe('AdminDashboardPage', () => {
     view.unmount();
 
     auth.admin = adminAccount({
-      hidden: ['new', 'in_progress', 'lamp_month', 'disorder_month', 'recent', 'import'],
+      hidden: ['new', 'in_progress', 'lamp_month', 'disorder_month', 'visits_month', 'recent', 'import'],
     });
     open();
     expect(await screen.findByText(/^Všetko z tejto stránky ste skryli\./)).toBeTruthy();

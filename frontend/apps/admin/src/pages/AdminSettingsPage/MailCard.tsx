@@ -1,6 +1,6 @@
+import { Card } from '@admin/components/Card/Card';
 import shared from '@admin/styles/adminShared.module.css';
 import type { MailState } from '@admin/types/settings';
-import { SettingsCard } from './SettingsCard';
 
 function reasonOf(reason: string, from: string): string {
   switch (reason) {
@@ -20,7 +20,7 @@ function reasonOf(reason: string, from: string): string {
 /** Whether residents get their letters. The mailbox itself is set up on the server, so its password never comes here. */
 export function MailCard({ mail }: { mail: MailState }) {
   return (
-    <SettingsCard title="E-maily obyvateľom">
+    <Card title="E-maily obyvateľom">
       {mail.state === 'off' && (
         <p>
           Vypnuté. Odkaz na svoje hlásenie vidí obyvateľ iba hneď po jeho odoslaní a správu o vybavení nedostane. Zapína
@@ -38,6 +38,6 @@ export function MailCard({ mail }: { mail: MailState }) {
           <p>Dajte vedieť správcovi servera. Správy zatiaľ čakajú; ak sa to opraví do týždňa, odídu samy.</p>
         </>
       )}
-    </SettingsCard>
+    </Card>
   );
 }

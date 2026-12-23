@@ -24,7 +24,9 @@ import type {
   ReportPoint,
   ReportQuery,
 } from '@admin/types/reports';
+import type { Period } from '@admin/config/periods';
 import type { ContactChecks, OfficeSettings, RetentionSetting } from '@admin/types/settings';
+import type { Statistics } from '@admin/types/statistics';
 import type { Area } from '@shared/map/area';
 import { buildQuery, http, jsonRequest, readBlob } from './adminHttp';
 import { downloadFile } from './downloadFile';
@@ -106,6 +108,8 @@ export const adminApi = {
 
   getArea: async (): Promise<Area> => (await http.get<{ area: Area }>('/site')).area,
   getDashboardOverview: () => http.get<DashboardOverview>('/admin/reports/overview'),
+  getStatistics: (period: Period, signal: AbortSignal) =>
+    http.get<Statistics>(`/admin/statistics${buildQuery({ period })}`, { signal }),
   // The filters may hold a name or an e-mail, so they travel in the body and never in an address.
   searchReports: (query: ReportQuery, signal?: AbortSignal) =>
     http.post<ReportPage>('/admin/reports/search', query, signal),

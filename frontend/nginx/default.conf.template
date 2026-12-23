@@ -32,7 +32,7 @@ map $host$request_uri $robots {
 map $host$uri $page {
   default /404;
   "~^${PUBLIC_HOST}/(map|report|moje|info)?/?$" /index.html;
-  "~^${ADMIN_HOST}/(login|street-lights(/new|/[0-9]+(/edit)?)?|reports(/[0-9]+)?|logs|accounts|settings)?/?$" /index.html;
+  "~^${ADMIN_HOST}/(login|street-lights(/new|/[0-9]+(/edit)?)?|reports(/[0-9]+)?|statistics|logs|accounts|settings)?/?$" /index.html;
 }
 
 server {

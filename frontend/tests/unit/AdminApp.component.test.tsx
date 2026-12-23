@@ -32,6 +32,8 @@ const { api } = vi.hoisted(() => ({
     getImportBatches: vi.fn(),
     searchReports: vi.fn(),
     getDashboardOverview: vi.fn(),
+    getStatistics: vi.fn(),
+    getSettings: vi.fn(),
   },
 }));
 
@@ -145,6 +147,7 @@ beforeEach(() => {
     inProgress: 0,
     lampMonth: 0,
     disorderMonth: 0,
+    visitsMonth: 0,
     recent: [],
     mail: 'off',
   });
@@ -161,6 +164,30 @@ describe('separated admin application', () => {
       within(screen.getByRole('navigation')).getByRole('link', { name: 'Svetelné body' }).getAttribute('aria-current'),
     ).toBeNull();
     expect(api.me).toHaveBeenCalledTimes(1);
+  });
+
+  it('has a page behind every link of the navigation', async () => {
+    const user = userEvent.setup();
+    // What the pages show is a matter of their own tests.
+    api.getStatistics.mockRejectedValue(new Error('Bez štatistiky'));
+    api.getSettings.mockRejectedValue(new Error('Bez nastavení'));
+    renderAdmin('/');
+    const links = within(await screen.findByRole('navigation')).getAllByRole('link');
+    const names = links.map((link) => link.textContent!);
+    expect(names).toEqual([
+      'Prehľad',
+      'Hlásenia',
+      'Svetelné body',
+      'Štatistika',
+      'Záznamy',
+      'Administrátori',
+      'Nastavenia',
+    ]);
+    for (const [index, link] of links.entries()) {
+      await user.click(link);
+      expect(link.getAttribute('aria-current')).toBe('page');
+      expect(await screen.findByRole('heading', { level: 1, name: new RegExp(`^${names[index]}`) })).toBeTruthy();
+    }
   });
 
   it('bootstraps /me, redirects protected deep links to login, and returns after login', async () => {

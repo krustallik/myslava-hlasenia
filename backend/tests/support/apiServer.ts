@@ -81,6 +81,7 @@ export function cleanUpAfterEachTest(): void {
     await stopApi();
     await pool.query('DELETE FROM reports');
     await pool.query('DELETE FROM app_settings');
+    await pool.query('DELETE FROM site_visits');
     if (seededImportFiles.length) {
       await pool.query('DELETE FROM import_batches WHERE filename = ANY($1::text[])', [seededImportFiles.splice(0)]);
     }

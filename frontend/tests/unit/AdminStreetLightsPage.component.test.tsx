@@ -177,9 +177,9 @@ describe('AdminStreetLightsPage', () => {
     expect(await screen.findByText('LP-11')).toBeTruthy();
   });
 
-  it('leaves report counts to the reports page and does not send a report period', async () => {
+  it('leaves report counts to the statistics and does not send a report period', async () => {
     api.listStreetLights.mockResolvedValue(page([row({ report_count: 3, last_report: '2026-10-30T16:04:00.000Z' })]));
-    renderInventory('/svietidla?period=7d');
+    renderInventory('/svietidla?period=week');
     await screen.findByText('LP-11');
     expect(screen.queryByRole('columnheader', { name: /Hlásenia|Posledné/ })).toBeNull();
     expect(screen.queryByText('3')).toBeNull();

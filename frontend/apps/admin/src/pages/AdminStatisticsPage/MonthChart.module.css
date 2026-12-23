@@ -1,0 +1,163 @@
+.chart {
+  --chart-height: 11rem;
+  position: relative;
+  /* The number of the highest column stands above it. */
+  padding-top: 1.25rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.axis {
+  position: absolute;
+  inset: 1.25rem 0 auto;
+  height: var(--chart-height);
+}
+.axis > span {
+  position: absolute;
+  right: 0;
+  left: var(--axis-width);
+  border-bottom: 1px solid var(--color-border);
+}
+.axis > span > span {
+  position: absolute;
+  right: 100%;
+  padding-right: 0.4rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.months {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-left: var(--axis-width);
+}
+
+.month {
+  display: grid;
+  /* All columns are equally wide, whatever stands under them. */
+  grid-template-columns: 100%;
+  grid-template-rows: var(--chart-height) auto 1rem;
+  justify-items: center;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font-size: inherit;
+  cursor: default;
+}
+.month:hover,
+.month:focus {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+.month:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+/* What a screen reader says instead of the drawing. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.column {
+  position: relative;
+  align-self: end;
+  width: min(1.5rem, 64%);
+}
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  height: 100%;
+}
+/* The colours carry the meaning, so they stay also on paper and where the system replaces colours. */
+.stack > span {
+  flex: 1 1 0;
+  min-height: 2px;
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+.stack > :last-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.highest {
+  position: absolute;
+  bottom: calc(100% + 0.15rem);
+  left: 50%;
+  padding-inline: 0.15rem;
+  color: var(--color-text);
+  /* So that no line of the axis goes through it. */
+  background: var(--color-surface);
+  font-weight: 600;
+  line-height: 1;
+  transform: translateX(-50%);
+}
+
+.name {
+  padding-top: 0.25rem;
+}
+.year {
+  font-weight: 600;
+  line-height: 1;
+}
+
+.exact {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 0.35rem);
+  left: 50%;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.6rem;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  text-align: left;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  visibility: hidden;
+  pointer-events: none;
+}
+.exact strong {
+  color: var(--color-text);
+  font-size: 0.9rem;
+}
+.exact i {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.2rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+  forced-color-adjust: none;
+}
+/* At the edges it stays inside the card. */
+.month:nth-child(-n + 3) .exact {
+  left: 0;
+  transform: none;
+}
+.month:nth-last-child(-n + 3) .exact {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.month:hover .exact,
+.months:not(:hover) .month:focus .exact {
+  visibility: visible;
+}
+
+/* On a phone the names of all months would touch each other. */
+@media (max-width: 30rem) {
+  .month:nth-last-child(even) .name {
+    visibility: hidden;
+  }
+}

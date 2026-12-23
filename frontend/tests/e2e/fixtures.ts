@@ -40,7 +40,7 @@ function isPermittedLocalRequest(url: URL, method: string): boolean {
   }
   return (
     url.origin === FRONTEND_ORIGIN &&
-    ((method === 'POST' && url.pathname === '/api/reports') ||
+    ((method === 'POST' && ['/api/reports', '/api/visits'].includes(url.pathname)) ||
       (method === 'DELETE' && url.pathname === '/api/my-report/personal-data'))
   );
 }

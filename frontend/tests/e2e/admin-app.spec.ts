@@ -4,6 +4,14 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const ADMIN_ORIGIN = 'http://127.0.0.1:5174';
+/** For the tests that stand in for the whole server. */
+const SYNTHETIC_ADMIN = {
+  id: 1,
+  username: 'synthetic-admin',
+  fullName: 'Synthetic Admin',
+  isMain: true,
+  preferences: { hidden: [], reportsView: 'list', lampsView: 'list' },
+};
 
 async function signIn(page: Page, path: string, username = 'e2e-synthetic-admin', password = 'e2e-synthetic-password') {
   await page.goto(`${ADMIN_ORIGIN}${path}`);
@@ -231,7 +239,7 @@ test('admin inventory pages and searches on the server with 50,000 lamps', async
       await route.fulfill({
         json: {
           success: true,
-          data: { id: 1, username: 'synthetic-admin', fullName: 'Synthetic Admin', isMain: true },
+          data: SYNTHETIC_ADMIN,
         },
       });
       return;
@@ -279,7 +287,7 @@ test('the longest allowed lamp number does not widen the lamp page on a phone', 
       json: {
         success: true,
         data: isAccount
-          ? { id: 1, username: 'synthetic-admin', fullName: 'Synthetic Admin', isMain: true }
+          ? SYNTHETIC_ADMIN
           : {
               id: 7,
               inventory_number: 'x'.repeat(200),

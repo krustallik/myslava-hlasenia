@@ -98,7 +98,8 @@ describe('admin API client', () => {
     const controller = new AbortController();
     await adminApi.listStreetLights({ search: 'LP', signal: controller.signal });
     await adminApi.getInventoryAuditLogs();
-    await adminApi.listStreetLights({ period: '7d', sortBy: 'report_count', sortOrder: 'desc' });
+    await adminApi.listStreetLights({ period: 'week', sortBy: 'report_count', sortOrder: 'desc' });
+    await adminApi.getStatistics('half-year', controller.signal);
 
     expect(new URL(fetchMock.mock.calls[0][0] as string, 'http://site.test').search).toBe('?search=LP');
     expect(fetchMock.mock.calls[0][1]?.signal).toBe(controller.signal);
@@ -106,9 +107,10 @@ describe('admin API client', () => {
     expect(Object.fromEntries(new URL(fetchMock.mock.calls[2][0] as string, 'http://site.test').searchParams)).toEqual({
       sortBy: 'report_count',
       sortOrder: 'desc',
-      period: '7d',
+      period: 'week',
     });
     expect(fetchMock.mock.calls[2][0]).not.toContain('status=');
+    expect(fetchMock.mock.calls[3][0]).toMatch(/\/admin\/statistics\?period=half-year$/);
   });
 
   it('sends a manual column choice and keeps the error code of a refused preview', async () => {

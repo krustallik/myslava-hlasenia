@@ -197,7 +197,7 @@ describe('AdminReportsPage', () => {
     await screen.findByRole('button', { name: /^Č\. 7/ });
     expect(api.searchReports).not.toHaveBeenCalled();
     const views = within(screen.getByRole('group', { name: 'Zobrazenie' })).getAllByRole('button');
-    expect(views.slice(0, 2).map(({ textContent }) => textContent)).toEqual(['Mapa', 'Zoznam']);
+    expect(views.map(({ textContent }) => textContent)).toEqual(['Mapa', 'Zoznam']);
     await user.click(views[1]);
     expect(address()).toBe('/reports?status=new&view=list');
     expect(await screen.findByRole('link', { name: '7' })).toBeTruthy();

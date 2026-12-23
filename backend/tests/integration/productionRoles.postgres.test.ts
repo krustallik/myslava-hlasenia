@@ -443,6 +443,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         personalData,
         letters,
         settings,
+        statistics,
       ] = await Promise.all([
         import('../../src/db/pool.js'),
         import('../../src/services/lightPoints.service.js'),
@@ -458,6 +459,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         import('../../src/services/reports/personalData.js'),
         import('../../src/services/emails/mailer.js'),
         import('../../src/services/appSettings.service.js'),
+        import('../../src/services/statistics.service.js'),
       ]);
       runtimePool = pool;
       const inventoryNumber = `PF-RUNTIME-${process.pid}-${Date.now()}`;
@@ -594,6 +596,8 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
       expect(await accounts.savePreferences(firstAdminId!, { hidden: ['import'] })).toMatchObject({
         hidden: ['import'],
       });
+      await statistics.countVisit();
+      expect((await statistics.getStatistics('month')).months[11]).toMatchObject({ visits: 1 });
       const { number } = await submitting.submitReport(
         readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) }), checks),
         [await phonePhoto(200, 100)],

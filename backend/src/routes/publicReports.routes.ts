@@ -1,12 +1,13 @@
 import { Router, type Request } from 'express';
 import { readReportInput, isTrackingToken } from '../domain/reportInput.js';
 import { isPeriod } from '../domain/reportRules.js';
-import { createReportRateLimit, createTrackingRateLimit } from '../middleware/reportRateLimit.js';
+import { createReportRateLimit, createTrackingRateLimit, createVisitRateLimit } from '../middleware/reportRateLimit.js';
 import type { ReportUpload } from '../middleware/reportUpload.js';
 import { getContactChecks } from '../services/appSettings.service.js';
 import { getPublicPhoto, listPublicDisorders, listPublicLamps } from '../services/reports/publicReports.js';
 import { getResidentPhoto, getResidentReport, withdrawConsent } from '../services/reports/residentReport.js';
 import { submitReport } from '../services/reports/submitReport.js';
+import { countVisit } from '../services/statistics.service.js';
 import { AppError } from '../utils/AppError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { isUuid } from '../utils/requestNumbers.js';
@@ -56,6 +57,14 @@ export function createPublicRouter(upload: ReportUpload): Router {
     }),
   );
 
+  router.post(
+    '/visits',
+    createVisitRateLimit(),
+    asyncHandler(async (_request, response) => {
+      await countVisit();
+      response.status(204).end();
+    }),
+  );
   router.post(
     '/reports',
     createReportRateLimit(),

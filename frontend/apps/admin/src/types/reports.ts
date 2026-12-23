@@ -110,6 +110,7 @@ export interface DashboardOverview {
   inProgress: number;
   lampMonth: number;
   disorderMonth: number;
+  visitsMonth: number;
   recent: ReportRow[];
   mail: MailState['state'];
 }

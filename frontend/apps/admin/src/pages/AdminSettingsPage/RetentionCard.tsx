@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Card } from '@admin/components/Card/Card';
 import { SaveOutcome } from '@admin/components/SaveOutcome/SaveOutcome';
 import type { Outcome } from '@admin/hooks/useInstantSave';
 import { adminApi } from '@admin/services/adminApi';
@@ -6,7 +7,6 @@ import shared from '@admin/styles/adminShared.module.css';
 import type { RetentionSetting } from '@admin/types/settings';
 import { errorMessage } from '@admin/utils/errorMessage';
 import styles from './AdminSettingsPage.module.css';
-import { SettingsCard } from './SettingsCard';
 
 const TIMES: Readonly<Record<number, string>> = {
   30: '1 mesiac',
@@ -49,7 +49,7 @@ export function RetentionCard({ loaded }: { loaded: RetentionSetting }) {
   };
 
   return (
-    <SettingsCard title="Osobné údaje" wide>
+    <Card title="Osobné údaje" wide>
       <p>
         Telefón a e-mail obyvateľa potrebujete iba dovtedy, kým hlásenie vybavujete. Zákon (GDPR) nedovoľuje nechávať si
         ich dlhšie, než treba, preto ich aplikácia po uzavretí hlásenia sama vymaže. Vy určíte, po akom čase. Úplne
@@ -87,6 +87,6 @@ export function RetentionCard({ loaded }: { loaded: RetentionSetting }) {
         čas vidia aj obyvatelia v texte o osobných údajoch. Rok bohato stačí na otázky k vybavenému hláseniu a čím menej
         kontaktov máte, tým menej ich môže uniknúť.
       </p>
-    </SettingsCard>
+    </Card>
   );
 }

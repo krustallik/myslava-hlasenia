@@ -36,7 +36,7 @@ export const sk = {
     alreadyReported: (date: string) =>
       `Porucha tejto lampy je nahlásená od ${date}. Znova ju hláste, len ak viete niečo nové.`,
     period: 'Obdobie',
-    periods: { month: 'Posledný mesiac', 'half-year': 'Posledného pol roka', year: 'Posledný rok', all: 'Všetky' },
+    periods: { month: 'Posledný mesiac', 'half-year': 'Posledný polrok', year: 'Posledný rok', all: 'Všetky' },
     count: (count: number) =>
       count === 0
         ? 'V tomto období nie sú žiadne hlásenia.'

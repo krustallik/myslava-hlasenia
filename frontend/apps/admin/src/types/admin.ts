@@ -1,4 +1,7 @@
-export type StartPagePart = 'new' | 'in_progress' | 'lamp_month' | 'disorder_month' | 'recent' | 'import';
+import type { Period } from '@admin/config/periods';
+
+export type StartPagePart =
+  'new' | 'in_progress' | 'lamp_month' | 'disorder_month' | 'visits_month' | 'recent' | 'import';
 type DataView = 'list' | 'map';
 
 /** How an administrator arranged the pages for themself. */
@@ -57,8 +60,6 @@ export interface LampPoint {
   reportedAt: string | null;
 }
 
-export type StreetLightReportPeriod = 'all' | '24h' | '7d' | '30d' | '90d';
-
 export interface StreetLightsListParams {
   page?: number;
   limit?: number;
@@ -66,7 +67,8 @@ export interface StreetLightsListParams {
   signal?: AbortSignal;
   sortBy?: 'id' | 'inventory_number' | 'created_at' | 'updated_at' | 'report_count' | 'last_report';
   sortOrder?: 'asc' | 'desc';
-  period?: StreetLightReportPeriod;
+  /** Counts only the reports of this period. */
+  period?: Period;
   reportedOnly?: boolean;
 }
 

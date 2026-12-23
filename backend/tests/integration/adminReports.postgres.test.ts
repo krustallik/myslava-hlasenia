@@ -43,6 +43,7 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
       ['PUT', '/settings/contact-checks'],
       ['PUT', '/settings/preferences'],
       ['GET', '/street-lights/map'],
+      ['GET', '/statistics'],
     ]) {
       expect((await fetch(`${baseUrl}/api/admin${path}`, { method })).status, `${method} ${path}`).toBe(401);
     }

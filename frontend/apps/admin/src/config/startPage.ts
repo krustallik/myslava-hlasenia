@@ -6,6 +6,7 @@ export const START_PAGE_PARTS: Readonly<Record<StartPagePart, string>> = {
   in_progress: 'Rieši sa',
   lamp_month: 'Lampy za mesiac',
   disorder_month: 'Neporiadok za mesiac',
+  visits_month: 'Návštevy za mesiac',
   recent: 'Najnovšie hlásenia',
   import: 'Import svetelných bodov',
 };

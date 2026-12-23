@@ -9,6 +9,7 @@ import { AdminLogsPage } from '@admin/pages/AdminLogsPage/AdminLogsPage';
 import { AdminReportPage } from '@admin/pages/AdminReportPage/AdminReportPage';
 import { AdminReportsPage } from '@admin/pages/AdminReportsPage/AdminReportsPage';
 import { AdminSettingsPage } from '@admin/pages/AdminSettingsPage/AdminSettingsPage';
+import { AdminStatisticsPage } from '@admin/pages/AdminStatisticsPage/AdminStatisticsPage';
 import { AdminStreetLightDetailPage } from '@admin/pages/AdminStreetLightDetailPage/AdminStreetLightDetailPage';
 import { AdminStreetLightFormPage } from '@admin/pages/AdminStreetLightFormPage/AdminStreetLightFormPage';
 import { AdminStreetLightsPage } from '@admin/pages/AdminStreetLightsPage/AdminStreetLightsPage';
@@ -34,6 +35,7 @@ export default function AdminApp() {
           <Route path="street-lights/:id/edit" element={<AdminStreetLightFormPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="reports/:id" element={<AdminReportPage />} />
+          <Route path="statistics" element={<AdminStatisticsPage />} />
           <Route path="logs" element={<AdminLogsPage />} />
           <Route path="accounts" element={<AdminAccountsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />

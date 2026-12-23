@@ -250,6 +250,40 @@ test('the reports of the admin fit a phone, and their map opens a report', async
   await axe(page);
 });
 
+test('the statistics count every opening of the site and lead to the reports they count', async ({ page, context }) => {
+  const site = await context.newPage();
+  const open = async () => {
+    const counted = site.waitForResponse((response) => response.url().endsWith('/api/visits'));
+    await site.goto('/info');
+    expect((await counted).status()).toBe(204);
+  };
+  const visits = page.getByRole('region', { name: 'Návštevy stránky' }).getByText(/tento mesiac/);
+  const count = async () => Number((await visits.innerText()).split(' ')[0]);
+  await open();
+  await signIn(page, '/statistics');
+  const before = await count();
+
+  // The same page loaded again is still the same visit.
+  await open();
+  await site.reload();
+  await expect(site.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.reload();
+  expect(await count()).toBe(before + 1);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByText('Čísla po mesiacoch').click();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    await axe(page);
+  }
+  const kinds = page.getByRole('region', { name: 'Poruchy lámp' });
+  await expect(kinds.getByRole('link')).toHaveText([/Nesvieti\s*1$/]);
+  await kinds.getByRole('link').click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody tr')).toContainText('E2E-SEED-1');
+});
+
 test('the settings hold for the pages of the office and for the form of the residents', async ({ page }) => {
   await signIn(page, '/settings');
   await page.setViewportSize({ width: 360, height: 800 });

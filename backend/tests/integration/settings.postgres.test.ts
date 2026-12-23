@@ -55,7 +55,8 @@ describe.skipIf(!databaseTestsEnabled)('the pages of an administrator', () => {
   it('are arranged for one account, and never hold anything the server does not know', async () => {
     await startApi();
     const [first, second] = [await signedIn(), await signedIn()];
-    const usual = { hidden: [], reportsView: 'list', lampsView: 'list' };
+    // The openings of the site stand on the start page only when somebody asks for them.
+    const usual = { hidden: ['visits_month'], reportsView: 'list', lampsView: 'list' };
     const preferences = async ({ send }: typeof first) => (await dataOf(send('GET', '/auth/me'))).preferences;
     expect(await preferences(first)).toEqual(usual);
 
@@ -65,6 +66,8 @@ describe.skipIf(!databaseTestsEnabled)('the pages of an administrator', () => {
     expect(await preferences(first)).toEqual(kept);
     expect(await preferences(second)).toEqual(usual);
     expect((await pool.query('SELECT value FROM admin_preferences')).rows).toEqual([{ value: kept }]);
+    const everything = { ...kept, hidden: [] };
+    expect(await dataOf(first.send('PUT', '/settings/preferences', everything))).toEqual(everything);
 
     for (const body of [undefined, [], { hidden: 'import' }]) {
       expect(await dataOf(first.send('PUT', '/settings/preferences', body)), JSON.stringify(body)).toEqual(usual);

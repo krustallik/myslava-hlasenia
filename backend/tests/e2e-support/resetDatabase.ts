@@ -7,6 +7,7 @@ export async function resetE2EDatabase(pool: Pick<Pool, 'query'>): Promise<void>
       report_photos,
       report_events,
       app_settings,
+      site_visits,
       import_batch_rows,
       inventory_audit_events,
       import_batches,
