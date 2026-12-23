@@ -13,7 +13,15 @@ import { CategoryField } from './CategoryField';
 import { ContactFields } from './ContactFields';
 import { forgetDraft, readDraft, saveDraft } from './draft';
 import { PhotosField } from './PhotosField';
-import { explainRefusal, FIELD_ORDER, findErrors, type ErrorName, type Field, type ReportValues } from './reportRules';
+import {
+  asksForWords,
+  explainRefusal,
+  FIELD_ORDER,
+  findErrors,
+  type ErrorName,
+  type Field,
+  type ReportValues,
+} from './reportRules';
 import { TextField } from './TextField';
 import styles from './ReportForm.module.css';
 import { usePhotos } from './usePhotos';
@@ -40,6 +48,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
   const photos = usePhotos();
   const photosLost = draft.photoCount > 0 && photos.photos.length === 0;
   const { latitude, longitude } = lamp ?? position;
+  const withWords = asksForWords(kind, values.category);
 
   const sent = useRef(false);
   useEffect(() => {
@@ -72,7 +81,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
     event.preventDefault();
     if (sending || photos.loading) return;
     setRefusal(null);
-    const found = findErrors(values);
+    const found = findErrors(kind, values);
     if (Object.keys(found).length > 0) {
       showErrors(found);
       return;
@@ -84,7 +93,7 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
           kind,
           category: values.category,
           ...(lamp ? { lightPointId: String(lamp.id) } : { latitude: String(latitude), longitude: String(longitude) }),
-          description: values.description,
+          description: withWords ? values.description : '',
           name: values.name,
           phone: values.phone,
           email: values.email,
@@ -133,16 +142,18 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
             error={say('category')}
             onChange={(category) => change({ category })}
           />
-          <TextField
-            name="description"
-            label={text.description}
-            hint={text.descriptionHint}
-            value={values.description}
-            error={say('description')}
-            required={values.category === 'other'}
-            multiline
-            onChange={(description) => change({ description })}
-          />
+          {withWords && (
+            <TextField
+              name="description"
+              label={text.description}
+              hint={text.descriptionHint[kind]}
+              value={values.description}
+              error={say('description')}
+              required={values.category === 'other'}
+              multiline
+              onChange={(description) => change({ description })}
+            />
+          )}
           {photosLost && <p className={ui.muted}>{text.photosLost}</p>}
           <PhotosField {...photos} />
         </section>

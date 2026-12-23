@@ -12,11 +12,11 @@ const GOOD: ReportValues = {
 
 describe('findErrors', () => {
   it('accepts a form with a category, a contact and a consent', () => {
-    expect(findErrors(GOOD)).toEqual({});
+    expect(findErrors('disorder', GOOD)).toEqual({});
   });
 
   it('names everything that is missing', () => {
-    expect(findErrors(EMPTY_VALUES)).toEqual({
+    expect(findErrors('disorder', EMPTY_VALUES)).toEqual({
       category: 'category',
       phone: 'phone',
       email: 'email',
@@ -25,8 +25,17 @@ describe('findErrors', () => {
   });
 
   it('wants a description only where the category says nothing', () => {
-    expect(findErrors({ ...GOOD, category: 'other', description: '  ' })).toEqual({ description: 'description' });
-    expect(findErrors({ ...GOOD, category: 'other', description: 'Rozbitá lavička' })).toEqual({});
+    expect(findErrors('disorder', { ...GOOD, category: 'other', description: '  ' })).toEqual({
+      description: 'description',
+    });
+    expect(findErrors('disorder', { ...GOOD, category: 'other', description: 'Rozbitá lavička' })).toEqual({});
+  });
+
+  it('does not judge words that a lamp report does not ask for', () => {
+    const lamp = { ...GOOD, category: 'not_lit', description: 'a'.repeat(2001) };
+    expect(findErrors('lamp', lamp)).toEqual({});
+    expect(findErrors('lamp', { ...lamp, category: 'other' })).toEqual({ description: 'descriptionLong' });
+    expect(findErrors('lamp', { ...lamp, category: 'other', description: '' })).toEqual({ description: 'description' });
   });
 
   it.each([
@@ -36,15 +45,15 @@ describe('findErrors', () => {
     '+421 (0)905 123 456',
     '421905123456',
     '+48 601 234 567',
-  ])('accepts the phone number %s', (phone) => expect(findErrors({ ...GOOD, phone })).toEqual({}));
+  ])('accepts the phone number %s', (phone) => expect(findErrors('disorder', { ...GOOD, phone })).toEqual({}));
   it.each(['905', '0905 12', 'volajte ráno', '+421', '0905123456789012'])('refuses the phone number %s', (phone) =>
-    expect(findErrors({ ...GOOD, phone })).toEqual({ phone: 'phone' }),
+    expect(findErrors('disorder', { ...GOOD, phone })).toEqual({ phone: 'phone' }),
   );
   it.each(['jana', 'jana@', 'jana@example', 'jana @example.test'])('refuses the e-mail %s', (email) =>
-    expect(findErrors({ ...GOOD, email })).toEqual({ email: 'email' }),
+    expect(findErrors('disorder', { ...GOOD, email })).toEqual({ email: 'email' }),
   );
   it('limits long texts', () => {
-    expect(findErrors({ ...GOOD, description: 'a'.repeat(2001), name: 'b'.repeat(121) })).toEqual({
+    expect(findErrors('disorder', { ...GOOD, description: 'a'.repeat(2001), name: 'b'.repeat(121) })).toEqual({
       description: 'descriptionLong',
       name: 'name',
     });

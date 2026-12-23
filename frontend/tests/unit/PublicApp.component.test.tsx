@@ -25,6 +25,7 @@ describe('the form', () => {
     const user = userEvent.setup();
     open('/report?place=48.71,21.2');
     await screen.findByRole('radio', { name: /Skládka alebo odpad/ });
+    expect(screen.getByRole('textbox', { name: 'Opis (nepovinné)' })).toBeTruthy();
     await user.click(send());
     expect(screen.getAllByRole('alert')).toHaveLength(4);
     expect((document.activeElement as HTMLInputElement).name).toBe('category');
@@ -70,6 +71,30 @@ describe('the form', () => {
     expect(attempts).toHaveLength(2);
     expect(attempts[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(attempts[1]).toBe(attempts[0]);
+  });
+
+  it('asks about a lamp for words only when nothing in the list fits', async () => {
+    const user = userEvent.setup();
+    open('/report?lamp=3');
+    await screen.findByRole('radio', { name: /Nesvieti$/ });
+    expect(screen.queryByRole('radio', { name: /päta/ })).toBeNull();
+    const words = () => screen.queryByRole('textbox', { name: 'Opis' }) as HTMLTextAreaElement | null;
+    expect(words()).toBeNull();
+    await user.click(screen.getByRole('radio', { name: /Iné/ }));
+    await user.type(screen.getByRole('textbox', { name: /^Telefón/ }), '0905 123 456');
+    await user.type(screen.getByRole('textbox', { name: /^E-mail/ }), 'jana@example.test');
+    await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
+    await user.click(send());
+    expect((await screen.findByRole('alert')).textContent).toBe('Napíšte, čo sa stalo.');
+    expect(document.activeElement).toBe(words());
+    await user.type(words()!, 'Hučí');
+    // Another choice hides the words, so they are not sent behind the back of the person either.
+    await user.click(screen.getByRole('radio', { name: /Nesvieti$/ }));
+    expect(words()).toBeNull();
+    await user.click(send());
+    expect(await screen.findByRole('heading', { name: 'Hlásenie č. 12' })).toBeTruthy();
+    const body = callsTo('/reports')[0][1]?.body as FormData;
+    expect(Object.fromEntries(body)).toMatchObject({ kind: 'lamp', category: 'not_lit', description: '' });
   });
 
   it('shows the refusal of the server at the field it concerns', async () => {

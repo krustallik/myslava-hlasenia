@@ -1,3 +1,4 @@
+import type { ReportKind } from '@shared/reportNames';
 import type { Messages } from '@/i18n/sk';
 
 export interface ReportValues {
@@ -39,9 +40,12 @@ const isEmail = (value: string) =>
   value.trim().length <= 254 &&
   /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/.test(value.trim());
 
+/** The list says everything about a lamp, only "something else" needs words. */
+export const asksForWords = (kind: ReportKind, category: string) => kind === 'disorder' || category === 'other';
+
 /** What is still wrong. The server checks everything again. */
-export function findErrors(values: ReportValues): Partial<Record<Field, ErrorName>> {
-  const description = values.description.trim();
+export function findErrors(kind: ReportKind, values: ReportValues): Partial<Record<Field, ErrorName>> {
+  const description = asksForWords(kind, values.category) ? values.description.trim() : '';
   const errors: Partial<Record<Field, ErrorName>> = {};
   if (!values.category) errors.category = 'category';
   if (description.length > MAX_DESCRIPTION) errors.description = 'descriptionLong';

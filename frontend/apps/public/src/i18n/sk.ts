@@ -83,7 +83,10 @@ export const sk = {
     changePlace: 'Zmeniť miesto',
     what: 'Čo sa stalo?',
     description: 'Opis',
-    descriptionHint: 'Napríklad pri ktorom dome alebo odkedy. Nepíšte sem mená ani iné osobné údaje.',
+    descriptionHint: {
+      lamp: 'Napíšte, čo je s lampou. Nepíšte sem mená ani iné osobné údaje.',
+      disorder: 'Napríklad pri ktorom dome alebo odkedy. Nepíšte sem mená ani iné osobné údaje.',
+    },
     optional: 'nepovinné',
     photos: 'Fotografie',
     photosHint: 'Najviac 5. Údaje o mieste a telefóne z nich odstránime.',

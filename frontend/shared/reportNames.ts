@@ -16,7 +16,6 @@ export const REPORT_CATEGORIES: Record<ReportKind, Record<string, Name>> = {
     group_not_lit: { icon: '🌃', sk: 'Nesvieti viac lámp', en: 'Several lamps are dark' },
     exposed_wires: { icon: '⚡', sk: 'Odkryté vodiče', en: 'Exposed wires' },
     damaged_pole: { icon: '🔨', sk: 'Poškodený stĺp alebo svietidlo', en: 'Damaged pole or light' },
-    damaged_base: { icon: '🧱', sk: 'Poškodená päta stĺpa', en: 'Damaged foot of the pole' },
     tilted: { icon: '📐', sk: 'Naklonený stĺp', en: 'Leaning pole' },
     overgrown: { icon: '🌿', sk: 'Zakrytá zeleňou', en: 'Covered by greenery' },
     other: { icon: '✏️', sk: 'Iné', en: 'Something else' },

@@ -62,6 +62,7 @@ describe('the public form', () => {
     ['kind', { kind: 'weather' }],
     ['category', { category: 'not_lit' }],
     ['category', { category: 'constructor' }],
+    ['category', { kind: 'lamp', category: 'damaged_base', lightPointId: '7' }],
     ['lamp', { kind: 'lamp', category: 'not_lit' }],
     ['lamp', { kind: 'lamp', category: 'not_lit', lightPointId: '-1' }],
     ['place', { latitude: undefined }],

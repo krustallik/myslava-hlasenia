@@ -6,7 +6,6 @@ export const REPORT_CATEGORIES = {
     'group_not_lit',
     'damaged_pole',
     'exposed_wires',
-    'damaged_base',
     'tilted',
     'overgrown',
     'other',

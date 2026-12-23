@@ -82,7 +82,10 @@ export const en: Messages = {
     changePlace: 'Change the place',
     what: 'What happened?',
     description: 'Description',
-    descriptionHint: 'For example near which house or since when. Do not write names or other personal data here.',
+    descriptionHint: {
+      lamp: 'Write what is wrong with the lamp. Do not write names or other personal data here.',
+      disorder: 'For example near which house or since when. Do not write names or other personal data here.',
+    },
     optional: 'optional',
     photos: 'Photographs',
     photosHint: 'At most 5. We remove the data about the place and the phone from them.',
