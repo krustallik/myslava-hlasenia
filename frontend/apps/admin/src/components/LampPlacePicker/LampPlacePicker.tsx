@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type L from 'leaflet';
-import { useOutletContext } from 'react-router-dom';
 import { isNearArea, type Position } from '@shared/map/area';
-import { BaseMap } from '@shared/map/BaseMap';
 import { usePin } from '@shared/map/usePin';
-import type { AdminTheme } from '@admin/hooks/useAdminTheme';
+import { AdminMap } from '@admin/components/AdminMap/AdminMap';
 import { useArea } from '@admin/hooks/useArea';
 import shared from '@admin/styles/adminShared.module.css';
 import styles from './LampPlacePicker.module.css';
 
-const LABELS = { zoomIn: 'Priblížiť', zoomOut: 'Oddialiť' };
 /** The server decides in the end (backend/src/domain/lampRules.ts). */
-const MAX_METRES_OUTSIDE = 100;
+export const MAX_METRES_OUTSIDE = 100;
 
 /** Shows the typed coordinates on a map, and a click there fills them in. */
 export function LampPlacePicker({ place, onPick }: { place: Position | null; onPick: (place: Position) => void }) {
-  const theme = useOutletContext<AdminTheme>();
   const area = useArea();
   const [map, setMap] = useState<L.Map | null>(null);
   const { latitude, longitude } = place ?? {};
@@ -40,13 +36,7 @@ export function LampPlacePicker({ place, onPick }: { place: Position | null; onP
       <p className={shared.muted}>Polohu môžete vybrať aj kliknutím na mapu.</p>
       <div className={styles.map} role="region" aria-label="Mapa na výber polohy">
         {area && (
-          <BaseMap
-            area={area}
-            theme={theme}
-            labels={LABELS}
-            view={shown && !outside ? { center: shown, zoom: 17 } : null}
-            onReady={setMap}
-          />
+          <AdminMap area={area} view={shown && !outside ? { center: shown, zoom: 17 } : null} onReady={setMap} />
         )}
       </div>
       <p className={shared.error} role="status">

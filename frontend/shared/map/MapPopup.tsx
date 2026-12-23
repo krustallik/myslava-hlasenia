@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import type { Position } from './area';
@@ -14,6 +14,8 @@ interface Props {
   /** The map comes at least this close to the place. */
   zoom?: number;
   title: ReactNode;
+  /** What takes the focus in place of the title: the field that a click on the map is about. */
+  focusOn?: RefObject<HTMLElement | null>;
   closeLabel: string;
   onClose: () => void;
   children: ReactNode;
@@ -21,6 +23,8 @@ interface Props {
 
 /** A narrower map has room either for a window or for the buttons above the map. */
 export const ROOMY_WIDTH = 480;
+/** The look of the button a window is about. */
+export const MAIN_BUTTON = styles.mainButton;
 const MARGIN = 12;
 /** The frame of the window and its arrow, which Leaflet adds to the content. */
 const FRAME_WIDTH = 36;
@@ -36,6 +40,7 @@ export function MapPopup({
   covered = 0,
   zoom = 0,
   title,
+  focusOn,
   closeLabel,
   onClose,
   children,
@@ -112,12 +117,12 @@ export function MapPopup({
     observer.observe(content.current!);
     map.on('resize', fit);
     // Without scrolling: the browser would shift the content of the map.
-    heading.current?.focus({ preventScroll: true });
+    (focusOn?.current ?? heading.current)?.focus({ preventScroll: true });
     return () => {
       observer.disconnect();
       map.off('resize', fit);
     };
-  }, [map, popup, lift, covered, zoom]);
+  }, [map, popup, lift, covered, zoom, focusOn]);
 
   const close = () => {
     map.getContainer().focus({ preventScroll: true });

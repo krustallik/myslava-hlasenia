@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type L from 'leaflet';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { Position } from '@shared/map/area';
@@ -6,6 +6,8 @@ import { BaseMap, type MapView } from '@shared/map/BaseMap';
 import { ROOMY_WIDTH } from '@shared/map/MapPopup';
 import markers from '@shared/map/markers.module.css';
 import { useMarkers, type MapPoint } from '@shared/map/useMarkers';
+import { usePlaceClick } from '@shared/map/usePlaceClick';
+import { useViewMemory } from '@shared/map/useViewMemory';
 import { categoryOf, STATUS_NAMES, type Period } from '@shared/reportNames';
 import { getDisorders, getLamps, getSite } from '@/api/mapData';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -21,7 +23,6 @@ import { LocationButton } from './LocationButton';
 import styles from './MapPage.module.css';
 import { NewPlaceWindow } from './NewPlaceWindow';
 import { PickPanel } from './PickPanel';
-import { usePlaceClick } from './usePlaceClick';
 
 const PERIODS: Period[] = ['month', 'half-year', 'year', 'all'];
 const LOCATION_BUTTON_HEIGHT = 56;
@@ -32,6 +33,9 @@ type Subject = { id: MapPoint['id'] } | { place: Position };
 
 /** Coming back from the form shows the same part of the map. */
 let lastView: MapView | null = null;
+const remember = (view: MapView) => {
+  lastView = view;
+};
 
 export function MapPage() {
   const { locale, theme, messages, formatDate } = usePreferences();
@@ -87,17 +91,7 @@ export function MapPage() {
     useCallback((place: Position) => setSubject(layer === 'disorder' ? { place } : null), [layer]),
   );
 
-  useEffect(() => {
-    if (!map) return;
-    const remember = () => {
-      const { lat: latitude, lng: longitude } = map.getCenter();
-      lastView = { center: { latitude, longitude }, zoom: map.getZoom() };
-    };
-    map.on('moveend', remember);
-    return () => {
-      map.off('moveend', remember);
-    };
-  }, [map]);
+  useViewMemory(map, remember);
 
   const change = (values: Record<string, string | null>, replace = true) => {
     setSubject(null);

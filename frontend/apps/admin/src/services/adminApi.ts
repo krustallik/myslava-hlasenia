@@ -8,6 +8,7 @@ import type {
   ImportColumnMapping,
   ImportConfirmResult,
   ImportPreview,
+  LampPoint,
   PaginatedAdminActivityLogs,
   PaginatedInventoryAuditLogs,
   PaginatedStreetLights,
@@ -63,6 +64,7 @@ export const adminApi = {
       `/admin/street-lights${buildQuery({ ...params, reportedOnly: reportedOnly ? 'true' : undefined })}`,
       { signal },
     ),
+  listLampPoints: () => http.get<LampPoint[]>('/admin/street-lights/map'),
   getStreetLight: (id: number) => http.get<AdminStreetLightRow>(`/admin/street-lights/${id}`),
   createStreetLight: (lamp: LampFields) => http.post<AdminStreetLightRow>('/admin/street-lights', lampBody(lamp)),
   /** `updatedAt` is the state the change was based on; the server refuses to overwrite a newer one. */

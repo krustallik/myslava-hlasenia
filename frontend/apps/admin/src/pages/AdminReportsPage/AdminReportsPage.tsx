@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReportsByLampPanel } from '@admin/components/ReportsByLampPanel/ReportsByLampPanel';
+import { ViewSwitch } from '@admin/components/ViewSwitch/ViewSwitch';
 import { adminApi } from '@admin/services/adminApi';
 import shared from '@admin/styles/adminShared.module.css';
 import { updateAdminQuery } from '@admin/utils/adminUrlState';
 import { errorMessage } from '@admin/utils/errorMessage';
-import styles from './AdminReportsPage.module.css';
 import { rememberReports } from './lastReports';
 import { ReportFilterBar } from './ReportFilterBar';
 import { readFilters } from './reportFilters';
@@ -57,18 +57,11 @@ export function AdminReportsPage() {
     <section className={`${shared.page} ${shared.widePage}`}>
       <header className={shared.header}>
         <h1 className={shared.heading}>Hlásenia</h1>
-        <div className={styles.views} role="group" aria-label="Zobrazenie">
-          {VIEWS.map(([value, name]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => updateAdminQuery(setParams, { view: value === 'list' ? null : value })}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <ViewSwitch
+          views={VIEWS}
+          view={view}
+          onChange={(next) => updateAdminQuery(setParams, { view: next === 'list' ? null : next })}
+        />
       </header>
       {view === 'lamps' ? (
         <ReportsByLampPanel />

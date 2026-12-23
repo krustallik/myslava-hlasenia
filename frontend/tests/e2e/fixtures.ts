@@ -22,6 +22,7 @@ const ADMIN_WRITE_PATHS = new Set([
   '/api/admin/auth/logout',
   '/api/admin/auth/refresh',
   '/api/admin/accounts',
+  '/api/admin/street-lights',
   '/api/admin/street-lights/import/preview',
   '/api/admin/street-lights/import/confirm',
 ]);
@@ -33,6 +34,7 @@ function isPermittedLocalRequest(url: URL, method: string): boolean {
     return (
       (ADMIN_WRITE_PATHS.has(url.pathname) && method === 'POST') ||
       (/^\/api\/admin\/accounts\/\d+(\/password)?$/.test(url.pathname) && ['PUT', 'DELETE'].includes(method)) ||
+      (/^\/api\/admin\/street-lights\/\d+$/.test(url.pathname) && method === 'DELETE') ||
       (/^\/api\/admin\/(reports|settings)\//.test(url.pathname) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
     );
   }

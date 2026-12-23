@@ -40,10 +40,26 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
       ['DELETE', `/reports/${id}/personal-data`],
       ['GET', '/settings/retention'],
       ['PUT', '/settings/retention'],
+      ['GET', '/street-lights/map'],
     ]) {
       expect((await fetch(`${baseUrl}/api/admin${path}`, { method })).status, `${method} ${path}`).toBe(401);
     }
     expect((await pool.query('SELECT 1 FROM reports')).rows).toHaveLength(1);
+  });
+
+  it('mark their lamp on the map of the office until the last of them is closed', async () => {
+    await startApi();
+    const { send } = await signedIn();
+    const { latitude, longitude } = INSIDE;
+    const lamp = await seedLamp('ADM-MAP', latitude, longitude);
+    const onMap = async () =>
+      (await dataOf(await send('GET', '/street-lights/map'))).find(({ id }: { id: number }) => id === lamp);
+    expect(await onMap()).toEqual({ id: lamp, number: 'ADM-MAP', latitude, longitude, reportedAt: null });
+
+    const id = await submit({ kind: 'lamp', category: 'not_lit', lightPointId: String(lamp) });
+    expect((await onMap()).reportedAt).toBeTruthy();
+    await dataOf(await send('PATCH', `/reports/${id}`, { version: 1, status: 'resolved' }));
+    expect((await onMap()).reportedAt).toBeNull();
   });
 
   it('are found by kind, status, category, period, lamp and any contact', async () => {

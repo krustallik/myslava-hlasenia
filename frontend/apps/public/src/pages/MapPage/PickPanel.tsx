@@ -4,7 +4,7 @@ import { isInArea, type Area, type Position } from '@shared/map/area';
 import ui from '@/components/ui.module.css';
 import { usePreferences } from '@/i18n/Preferences';
 import styles from './MapPage.module.css';
-import { toPlace } from './usePlaceClick';
+import { toPlace } from '@shared/map/usePlaceClick';
 
 interface Props {
   map: L.Map;

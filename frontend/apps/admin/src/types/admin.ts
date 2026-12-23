@@ -34,6 +34,16 @@ export interface AdminStreetLight {
   lastReport: string | null;
 }
 
+/** A lamp on the map. */
+export interface LampPoint {
+  id: number;
+  number: string;
+  latitude: number;
+  longitude: number;
+  /** Since when a report about it waits. */
+  reportedAt: string | null;
+}
+
 export type StreetLightReportPeriod = 'all' | '24h' | '7d' | '30d' | '90d';
 
 export interface StreetLightsListParams {

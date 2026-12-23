@@ -231,12 +231,15 @@ test('the public pages fit a small phone in both languages and themes', async ({
 });
 
 test('the reports of the admin fit a phone, and their map opens a report', async ({ page }) => {
+  // The filter of the address is kept through signing in.
   await signIn(page, '/reports?status=all');
-  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  // The solved disorder is not among the open reports, so the lamp stands alone on the map.
+  await page.getByRole('combobox', { name: 'Stav' }).selectOption({ label: 'Nevybavené' });
+  await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.getByRole('button', { name: 'Mapa' }).click();
-  // The solved disorder is not among the open reports, so the lamp stands alone.
   await page.getByRole('button', { name: /^Č\. \d+: .*lampa E2E-SEED-1/ }).click();
   const above = page.getByRole('region', { name: 'Mapa hlásení' }).getByRole('dialog');
   await expect(above.getByRole('link', { name: '+421905123456' })).toBeVisible();

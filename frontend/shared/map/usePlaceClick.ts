@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type L from 'leaflet';
-import type { Position } from '@shared/map/area';
+import type { Position } from './area';
 
 /** Long enough to tell a double click, which zooms, from a click that chooses a place. */
 const DOUBLE_CLICK_MS = 250;

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type L from 'leaflet';
 import { Link } from 'react-router-dom';
-import { MapPopup } from '@shared/map/MapPopup';
+import { MAIN_BUTTON, MapPopup } from '@shared/map/MapPopup';
 import { categoryOf } from '@shared/reportNames';
 import { ReportPhotoImage } from '@admin/components/ReportPhoto/ReportPhoto';
 import { StatusBadge } from '@admin/components/StatusBadge/StatusBadge';
@@ -60,7 +60,7 @@ function OneReport({ point }: { point: ReportPoint }) {
           )}
         </>
       )}
-      <Link to={adminPath('reports', id)} className={`${shared.button} ${styles.open}`}>
+      <Link to={adminPath('reports', id)} className={`${shared.button} ${MAIN_BUTTON}`}>
         {open ? 'Otvoriť a vybaviť' : 'Otvoriť hlásenie'}
       </Link>
     </>

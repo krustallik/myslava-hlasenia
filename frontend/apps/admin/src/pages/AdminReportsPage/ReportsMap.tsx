@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type L from 'leaflet';
-import { useOutletContext } from 'react-router-dom';
-import { BaseMap, type MapView } from '@shared/map/BaseMap';
+import type { MapView } from '@shared/map/BaseMap';
 import { useMarkers, type MapPoint } from '@shared/map/useMarkers';
+import { useViewMemory } from '@shared/map/useViewMemory';
 import { categoryOf, STATUS_NAMES } from '@shared/reportNames';
+import { AdminMap } from '@admin/components/AdminMap/AdminMap';
 import { RequestError } from '@admin/components/RequestError/RequestError';
 import { useAdminRequest } from '@admin/hooks/useAdminRequest';
-import type { AdminTheme } from '@admin/hooks/useAdminTheme';
 import { useArea } from '@admin/hooks/useArea';
 import { adminApi } from '@admin/services/adminApi';
 import shared from '@admin/styles/adminShared.module.css';
@@ -16,14 +16,15 @@ import styles from './AdminReportsPage.module.css';
 import { placeName, placesOf } from './reportPlaces';
 import { ReportsWindow } from './ReportsWindow';
 
-const LABELS = { zoomIn: 'Priblížiť', zoomOut: 'Oddialiť' };
 const NOTHING: ReportPoint[] = [];
 
 /** Coming back from a report shows the same part of the map. */
 let lastView: MapView | null = null;
+const remember = (view: MapView) => {
+  lastView = view;
+};
 
 export function ReportsMap({ filters }: { filters: ReportFilters }) {
-  const theme = useOutletContext<AdminTheme>();
   const area = useArea();
   const [map, setMap] = useState<L.Map | null>(null);
   const [chosen, setChosen] = useState<MapPoint['id'] | null>(null);
@@ -63,17 +64,7 @@ export function ReportsMap({ filters }: { filters: ReportFilters }) {
       map.off('click', close);
     };
   }, [map, close]);
-  useEffect(() => {
-    if (!map) return;
-    const remember = () => {
-      const { lat: latitude, lng: longitude } = map.getCenter();
-      lastView = { center: { latitude, longitude }, zoom: map.getZoom() };
-    };
-    map.on('moveend', remember);
-    return () => {
-      map.off('moveend', remember);
-    };
-  }, [map]);
+  useViewMemory(map, remember);
 
   return (
     <>
@@ -84,7 +75,7 @@ export function ReportsMap({ filters }: { filters: ReportFilters }) {
           : `Na mape: ${data?.length ?? 0}. Kliknite na značku, hlásenie sa ukáže nad ňou.`}
       </p>
       <div className={styles.map} role="region" aria-label="Mapa hlásení">
-        {area && <BaseMap area={area} theme={theme} labels={LABELS} view={lastView} onReady={setMap} />}
+        {area && <AdminMap area={area} view={lastView} onReady={setMap} />}
         {map && shown && <ReportsWindow key={shown.id} map={map} place={shown} onClose={close} />}
       </div>
     </>

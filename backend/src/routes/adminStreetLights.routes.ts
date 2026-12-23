@@ -6,6 +6,7 @@ import { importUpload } from '../middleware/upload.js';
 const router = Router();
 
 router.get('/', controller.list);
+router.get('/map', controller.listForMap);
 router.get('/export', controller.exportFile);
 router.post('/import/preview', importUpload.single('file'), importController.importPreview);
 router.get('/import/preview/:previewId', importController.getImportPreviewRows);

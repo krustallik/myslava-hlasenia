@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { AREA } from './support/area';
+import './support/leafletInJsdom';
 import type { AdminStreetLightRow } from '@admin/types/admin';
-import { AdminStreetLightsPage } from '@admin/pages/AdminStreetLightsPage/AdminStreetLightsPage';
 
 const { api } = vi.hoisted(() => ({
   api: {
     listStreetLights: vi.fn(),
     exportStreetLights: vi.fn(),
+    listLampPoints: vi.fn(),
+    createStreetLight: vi.fn(),
+    getArea: vi.fn(),
   },
 }));
 vi.mock('@admin/services/adminApi', () => ({ adminApi: api }));
@@ -40,7 +44,11 @@ function renderInventory(path = '/svietidla') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <CurrentUrl />
-      <AdminStreetLightsPage />
+      <Routes>
+        <Route element={<Outlet context="light" />}>
+          <Route path="*" element={<AdminStreetLightsPage />} />
+        </Route>
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -49,12 +57,22 @@ function page(items: AdminStreetLightRow[] = [row()], total = items.length, tota
   return { items, pagination: { page: 1, limit: 25, total, totalPages } };
 }
 
-describe('AdminStreetLightsPage', () => {
-  beforeEach(() => {
-    api.listStreetLights.mockResolvedValue(page());
-    api.exportStreetLights.mockResolvedValue(undefined);
-  });
+let AdminStreetLightsPage: typeof import('@admin/pages/AdminStreetLightsPage/AdminStreetLightsPage').AdminStreetLightsPage;
 
+beforeEach(async () => {
+  // The page remembers which part of the map was seen; every test starts as a new visit.
+  vi.resetModules();
+  ({ AdminStreetLightsPage } = await import('@admin/pages/AdminStreetLightsPage/AdminStreetLightsPage'));
+  api.listStreetLights.mockResolvedValue(page());
+  api.exportStreetLights.mockResolvedValue(undefined);
+  api.getArea.mockResolvedValue(AREA);
+  api.listLampPoints.mockResolvedValue([
+    { id: 11, number: 'LP-11', latitude: 48.701, longitude: 21.201, reportedAt: null },
+    { id: 12, number: 'LP-12', latitude: 48.709, longitude: 21.209, reportedAt: '2026-10-20T08:00:00.000Z' },
+  ]);
+});
+
+describe('AdminStreetLightsPage', () => {
   it('renders only the lamp ID and coordinates with detail links', async () => {
     api.listStreetLights.mockResolvedValueOnce(
       page([row(), row({ id: 12, inventory_number: 'SOL 001, Aténska', latitude: '48.7', longitude: '21.3' })], 2),
@@ -226,5 +244,113 @@ describe('AdminStreetLightsPage', () => {
     await user.click(screen.getByRole('button', { name: /^Export/ }));
     await user.click(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('the map of lamps', () => {
+  /** The map of the tests is 800 × 600 points and starts with 48.705 and 21.205 in the middle. */
+  const clickMap = (x = 400, y = 300) =>
+    fireEvent.click(document.querySelector('.leaflet-container')!, { clientX: x, clientY: y });
+  const openMap = async () => {
+    renderInventory('/street-lights?view=map');
+    await screen.findByRole('button', { name: 'Lampa LP-11' });
+  };
+  const windowOf = async (name: string | RegExp) => within(await screen.findByRole('dialog', { name }));
+
+  it('takes the place of a new lamp from a click and asks only for its number', async () => {
+    const user = userEvent.setup();
+    api.createStreetLight.mockResolvedValue(
+      row({ id: 13, inventory_number: 'LP-13', latitude: '48.705', longitude: '21.205' }),
+    );
+    await openMap();
+    clickMap();
+    const question = await windowOf('Nová lampa');
+    const number = question.getByRole('textbox', { name: 'Číslo stožiara' });
+    expect(document.activeElement).toBe(number);
+    expect(question.getAllByRole('textbox')).toHaveLength(1);
+    await user.type(number, ' LP-13 {Enter}');
+    expect(api.createStreetLight).toHaveBeenCalledWith({
+      inventoryNumber: 'LP-13',
+      latitude: expect.closeTo(48.705, 4),
+      longitude: expect.closeTo(21.205, 4),
+    });
+    const added = await windowOf('Lampa LP-13');
+    expect(added.getByRole('status').textContent).toMatch(/^Lampa je pridaná/);
+    expect(screen.getByRole('button', { name: 'Lampa LP-13' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Svetelné body (3)' })).toBeTruthy();
+
+    // The next one starts with an empty number.
+    clickMap(300, 200);
+    const next = await windowOf('Nová lampa');
+    expect((next.getByRole('textbox') as HTMLInputElement).value).toBe('');
+  });
+
+  it('keeps the typed number while the place is being corrected', async () => {
+    const user = userEvent.setup();
+    api.createStreetLight.mockResolvedValue(row({ id: 13, inventory_number: 'LP-13' }));
+    await openMap();
+    clickMap();
+    await user.type((await windowOf('Nová lampa')).getByRole('textbox'), 'LP-13');
+    const shownPlace = () => screen.getByText(/^Poloha: 48\.705/).textContent;
+    const first = shownPlace();
+    clickMap(460, 300);
+    await waitFor(() => expect(shownPlace()).not.toBe(first));
+    const question = await windowOf('Nová lampa');
+    expect((question.getByRole('textbox') as HTMLInputElement).value).toBe('LP-13');
+    await user.click(question.getByRole('button', { name: 'Pridať lampu' }));
+    expect(api.createStreetLight.mock.calls[0][0].longitude).toBeGreaterThan(21.205);
+  });
+
+  it('says next to the number why the lamp cannot be added', async () => {
+    const user = userEvent.setup();
+    api.createStreetLight.mockRejectedValue(new Error('Číslo stožiara LP-11 už v evidencii existuje'));
+    await openMap();
+    clickMap();
+    const question = await windowOf('Nová lampa');
+    await user.click(question.getByRole('button', { name: 'Pridať lampu' }));
+    expect(question.getByRole('alert').textContent).toBe('Zadajte číslo stožiara');
+    expect(api.createStreetLight).not.toHaveBeenCalled();
+    await user.type(question.getByRole('textbox'), 'LP-11');
+    await user.click(question.getByRole('button', { name: 'Pridať lampu' }));
+    expect(await question.findByText('Číslo stožiara LP-11 už v evidencii existuje')).toBeTruthy();
+    expect((question.getByRole('textbox') as HTMLInputElement).value).toBe('LP-11');
+  });
+
+  it('takes no lamp far behind the border', async () => {
+    await openMap();
+    clickMap(2, 300);
+    const outside = await windowOf('Toto miesto je mimo Myslavy');
+    expect(outside.queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows above a lamp whether it is reported, and leads to its reports and to a change', async () => {
+    const user = userEvent.setup();
+    await openMap();
+    await user.click(await screen.findByRole('button', { name: 'Lampa LP-11' }));
+    const quiet = await windowOf('Lampa LP-11');
+    expect(quiet.getByText('Nemá žiadne nevybavené hlásenie.')).toBeTruthy();
+    expect(quiet.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Hlásenia lampy', '/reports?lamp=11&status=all'],
+      ['Upraviť alebo presunúť', '/street-lights/11/edit'],
+      ['Detail', '/street-lights/11'],
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Lampa LP-12, nahlásená' }));
+    expect((await windowOf('Lampa LP-12')).getByText(/^Nahlásená od 20\. 10\. 2026/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Zavrieť' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens at the lamp of the address, and is where a new lamp is added', async () => {
+    const user = userEvent.setup();
+    renderInventory('/street-lights?view=map&lamp=12');
+    expect(await windowOf('Lampa LP-12')).toBeTruthy();
+    expect(api.listStreetLights).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Zoznam' }));
+    expect(screen.getByLabelText('Aktuálna URL').textContent).toBe('');
+    await user.click(await screen.findByRole('link', { name: 'Nová lampa' }));
+    expect(screen.getByLabelText('Aktuálna URL').textContent).toBe('?view=map');
+    expect((await screen.findByRole('link', { name: 'zadajte ich ručne' })).getAttribute('href')).toBe(
+      '/street-lights/new',
+    );
   });
 });

@@ -1,5 +1,6 @@
 import type { CreateLightPointInput, UpdateLightPointInput } from '../types/lightPoint.js';
 import * as streetLightsService from '../services/adminStreetLights.service.js';
+import { listPublicLamps } from '../services/reports/publicReports.js';
 import { streamStreetLightsExport } from '../services/streetLightsExport.service.js';
 import { AppError } from '../utils/AppError.js';
 import { readNumber } from '../utils/requestNumbers.js';
@@ -17,6 +18,11 @@ export const list = asyncHandler(async (req, res) => {
     reportedOnly: req.query.reportedOnly === 'true',
   });
   res.json({ success: true, data });
+});
+
+/** The office sees on its map the same lamps as everybody else. */
+export const listForMap = asyncHandler(async (_req, res) => {
+  res.json({ success: true, data: await listPublicLamps() });
 });
 
 export const getById = asyncHandler(async (req, res) => {

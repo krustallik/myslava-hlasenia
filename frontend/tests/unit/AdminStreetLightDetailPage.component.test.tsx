@@ -57,6 +57,9 @@ describe('AdminStreetLightDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Svetelný bod SYN-LP-19' })).toBeTruthy();
     expect(screen.getByText('SYN-LP-19')).toBeTruthy();
     expect(screen.getByText('48.7164, 21.2611')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ukázať na mape' }).getAttribute('href')).toBe(
+      '/street-lights?view=map&lamp=19',
+    );
     expect(api.getStreetLight).toHaveBeenCalledWith(19);
   });
 
