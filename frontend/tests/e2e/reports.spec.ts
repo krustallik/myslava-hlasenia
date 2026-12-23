@@ -186,6 +186,8 @@ test('the map shows where the device is, once its owner agrees', async ({ page, 
 });
 
 test('the cross of a window on the map only closes it and marks no place under it', async ({ page }) => {
+  // An empty map: a click in its middle would open the disorder that another test has left there.
+  await page.route('**/api/disorders?*', (route) => route.fulfill({ json: { success: true, data: [] } }));
   await openMap(page, '/map?layer=disorder');
   const cross = mapOf(page).getByRole('button', { name: 'Zavrieť' });
   for (const close of [() => cross.click(), () => cross.tap(), () => cross.press('Enter')]) {
