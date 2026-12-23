@@ -17,7 +17,7 @@ export function reportFields(fields: Record<string, string | undefined> = {}): R
     name: 'Skúšobný Obyvateľ',
     phone: '0905 123 456',
     email: 'obyvatel@example.test',
-    consentVersion: '2026-12-22',
+    consentVersion: '2026-12-23',
     locale: 'sk',
     attemptId: randomUUID(),
     trackingToken: newToken(),

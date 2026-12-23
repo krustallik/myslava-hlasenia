@@ -36,7 +36,8 @@ internet, so the application cannot send data anywhere, not even by mistake.
 
 1. The reverse proxy ends HTTPS and adds the visitor's address.
 2. Nginx picks the site by host name; an unknown host gets 404. If the site is closed by a secret link, everybody without it
-   gets 404 too. Files come from the image, `/api` goes to the backend.
+   gets 404 too. Files come from the image, `/api` goes to the backend. It knows the addresses of the pages: a new page has to be
+   added to `$page` in `frontend/nginx/default.conf.template`, otherwise it answers 404.
 3. The backend checks that this host may use the address, then the session, then the input.
 4. A service does the work in a transaction. The answer is JSON; an error has a text and sometimes a `code`.
 

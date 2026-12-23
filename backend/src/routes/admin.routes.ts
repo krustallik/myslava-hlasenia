@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import adminAccountsRoutes from './adminAccounts.routes.js';
-import adminAuthRoutes from './adminAuth.routes.js';
+import { createAdminAuthRouter } from './adminAuth.routes.js';
 import adminLogsRoutes from './adminLogs.routes.js';
 import adminReportsRoutes from './adminReports.routes.js';
 import adminSettingsRoutes from './adminSettings.routes.js';
@@ -9,7 +9,7 @@ import { requireAdmin } from '../middleware/requireAdmin.js';
 
 const router = Router();
 
-router.use('/auth', adminAuthRoutes);
+router.use('/auth', createAdminAuthRouter());
 
 router.use(requireAdmin);
 router.use('/accounts', adminAccountsRoutes);

@@ -28,6 +28,13 @@ map $host$request_uri $robots {
   "~^[^/]+/(report|moje)([?]|$)" noindex;
 }
 
+# The pages drawn by the applications. Any other address without a file is a 404.
+map $host$uri $page {
+  default /404;
+  "~^${PUBLIC_HOST}/(map|report|moje|info)?/?$" /index.html;
+  "~^${ADMIN_HOST}/(login|street-lights(/new|/[0-9]+(/edit)?)?|reports(/[0-9]+)?|logs|accounts)?/?$" /index.html;
+}
+
 server {
   listen 8080 default_server;
   access_log off;

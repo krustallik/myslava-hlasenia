@@ -2,6 +2,11 @@ import type { Messages } from './sk';
 
 const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 
+const period = (count: number) => {
+  const years = count / 365;
+  return Number.isInteger(years) ? `${years} ${years === 1 ? 'year' : 'years'}` : days(count);
+};
+
 export const en: Messages = {
   title: 'Myslava reports',
   description: 'Report a dark lamp or a mess in Košice-Myslava.',
@@ -157,7 +162,7 @@ export const en: Messages = {
       ],
       [
         'How long we keep it',
-        `The contact and everything the office has not published (description, photographs) are deleted automatically ${days(count)} after the report is closed, at the latest ${days(limitDays)} after it was sent. They stay in backups for at most 30 more days.`,
+        `The contact and everything the office has not published (description, photographs) are deleted automatically ${count < limitDays ? `${period(count)} after the report is closed, at the latest ${period(limitDays)} after it was sent` : `${period(limitDays)} after the report was sent`}. They stay in backups for at most 30 more days.`,
       ],
       [
         'Your rights',

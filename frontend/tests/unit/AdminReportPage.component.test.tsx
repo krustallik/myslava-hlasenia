@@ -42,7 +42,7 @@ const REPORT: ReportDetail = {
   contactName: 'Jana Skúšobná',
   contactPhone: '+421905123456',
   contactEmail: 'jana@example.test',
-  consentVersion: '2026-12-22',
+  consentVersion: '2026-12-23',
   consentAt: '2026-10-25T10:00:00.000Z',
   personalDataRemovedAt: null,
   personalDataRemovedBy: null,

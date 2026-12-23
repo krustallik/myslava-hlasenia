@@ -2,7 +2,7 @@ import { AppError } from '../utils/AppError.js';
 
 /** A cell of a lamp list has a few dozen characters and a row a few dozen columns; more means another kind of file. */
 const MAX_CELL_CHARS = 10_000;
-const MAX_CELLS = 500;
+export const MAX_COLUMNS = 500;
 
 /** Parse RFC-style quoted CSV records, including embedded CR/LF and doubled quotes. */
 export function parseCsvRecords(text: string, delimiter = ',', maxRecords = Infinity): string[][] {
@@ -14,7 +14,7 @@ export function parseCsvRecords(text: string, delimiter = ',', maxRecords = Infi
   let line = 1;
   let quotedSince = 1;
   const finishCell = () => {
-    if (record.length >= MAX_CELLS) throw new AppError(400, `Riadok ${line} má priveľa stĺpcov`);
+    if (record.length >= MAX_COLUMNS) throw new AppError(400, `Riadok ${line} má priveľa stĺpcov`);
     record.push(cell);
     cell = '';
     closedQuote = false;

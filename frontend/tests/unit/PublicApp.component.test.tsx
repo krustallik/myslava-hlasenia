@@ -34,7 +34,7 @@ const MINE = {
   photos: [],
   history: [{ at: '2026-10-20T10:00:00.000Z', status: 'new' }],
 };
-const SITE = { area: AREA, retention: { days: 180, limitDays: 730 } };
+const SITE = { area: AREA, retention: { days: 730, limitDays: 730 } };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -249,11 +249,20 @@ describe('the page of the sender', () => {
   });
 });
 
+it('says in one plain sentence that personal data is kept for two years', async () => {
+  const user = userEvent.setup();
+  open('/info');
+  expect(await screen.findByText(/automaticky vymaže 2 roky po odoslaní hlásenia\./)).toBeTruthy();
+  expect(screen.queryByText(/uzavretí/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'EN – English' }));
+  expect(await screen.findByText(/deleted automatically 2 years after the report was sent\./)).toBeTruthy();
+});
+
 it('explains the personal data with the time set by the office, in both languages', async () => {
   const user = userEvent.setup();
   answers['GET /site'] = () => json({ success: true, data: { ...SITE, retention: { days: 91, limitDays: 730 } } });
   open('/info');
-  expect(await screen.findByText(/automaticky vymaže 91 dní po uzavretí/)).toBeTruthy();
+  expect(await screen.findByText(/automaticky vymaže 91 dní po uzavretí hlásenia, najneskôr 2 roky po/)).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'EN – English' }));
   expect(await screen.findByText(/91 days/)).toBeTruthy();
   expect(document.documentElement.lang).toBe('en');

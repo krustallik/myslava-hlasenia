@@ -43,9 +43,8 @@ fotografiu zverejňujete zvlášť.
 
 ### Osobné údaje
 
-Kontakt, internú poznámku a všetko, čo ste nezverejnili, program sám vymaže po určenom čase od uzavretia hlásenia. Na začiatku je to
-180 dní, na stránke *Prehľad* môžete zvoliť 30 až 365. Najneskôr dva roky po odoslaní sa údaje vymažú, aj keď hlásenie nikto
-neuzavrel.
+Kontakt, internú poznámku a všetko, čo ste nezverejnili, program sám vymaže dva roky po odoslaní hlásenia, aj keď ho nikto neuzavrel.
+Na stránke *Prehľad* môžete zvoliť kratší čas: 30 až 730 dní od uzavretia hlásenia.
 
 Ak odosielateľ požiada o svoje údaje, najprv si overte, že je to naozaj on, napríklad zavolajte na uložené číslo. V hlásení potom
 použite:

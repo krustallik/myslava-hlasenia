@@ -24,7 +24,7 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
     const lamp = await seedLamp('PUB-1', INSIDE.latitude, INSIDE.longitude);
     const site = await get('/site');
     expect(site.body.data).toMatchObject({
-      retention: { days: 180, limitDays: 730 },
+      retention: { days: 730, limitDays: 730 },
       area: { bounds: { west: 21.1688012 } },
     });
     expect(site.body.data.area.boundary.length).toBeGreaterThan(900);
@@ -82,7 +82,7 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
     expect((await get(`/photos/${rows[0].id}`)).status).toBe(404);
     const { rows: stored } = await pool.query('SELECT contact_phone, contact_name, consent_version FROM reports');
     expect(stored).toEqual([
-      { contact_phone: '+421905123456', contact_name: 'Skúšobný Obyvateľ', consent_version: '2026-12-22' },
+      { contact_phone: '+421905123456', contact_name: 'Skúšobný Obyvateľ', consent_version: '2026-12-23' },
     ]);
   });
 

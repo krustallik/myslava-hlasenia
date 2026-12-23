@@ -60,8 +60,9 @@ function RetentionForm({ loaded }: { loaded: RetentionSetting }) {
         </p>
       )}
       <p className={shared.muted}>
-        Automaticky zmizne kontakt, interná poznámka a nezverejnený opis aj fotografie. Neuzavreté hlásenia sa vyčistia
-        najneskôr {setting.limitDays} dní po prijatí. Číslo sa ukazuje aj obyvateľom v texte o osobných údajoch.
+        Automaticky zmizne kontakt, interná poznámka a nezverejnený opis aj fotografie. Najneskôr sa to stane{' '}
+        {setting.limitDays} dní po prijatí, aj keď hlásenie nikto neuzavrel. Dobu vidia aj obyvatelia v texte o osobných
+        údajoch.
       </p>
     </form>
   );

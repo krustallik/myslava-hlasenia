@@ -22,7 +22,7 @@ afterEach(() => {
 beforeEach(() => {
   setRetention.mockReset();
   getDashboardOverview.mockResolvedValue(OVERVIEW);
-  getRetention.mockResolvedValue({ days: 180, min: 30, max: 365, limitDays: 730 });
+  getRetention.mockResolvedValue({ days: 730, min: 30, max: 730, limitDays: 730 });
 });
 
 describe('AdminDashboardPage', () => {
@@ -48,7 +48,7 @@ describe('AdminDashboardPage', () => {
   it('asks before a shorter time deletes personal data, and refuses a number outside the limits', async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-    setRetention.mockResolvedValue({ days: 60, min: 30, max: 365, limitDays: 730 });
+    setRetention.mockResolvedValue({ days: 60, min: 30, max: 730, limitDays: 730 });
     render(
       <MemoryRouter>
         <AdminDashboardPage />
@@ -61,7 +61,7 @@ describe('AdminDashboardPage', () => {
     await user.clear(days);
     await user.type(days, '29');
     await user.click(save);
-    expect(screen.getByRole('alert').textContent).toBe('Zadajte celé číslo od 30 do 365.');
+    expect(screen.getByRole('alert').textContent).toBe('Zadajte celé číslo od 30 do 730.');
 
     await user.clear(days);
     await user.type(days, '60');

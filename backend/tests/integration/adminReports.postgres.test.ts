@@ -228,12 +228,12 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
     await startApi();
     const { send } = await signedIn();
     expect(await dataOf(await send('GET', '/settings/retention'))).toEqual({
-      days: 180,
+      days: 730,
       min: 30,
-      max: 365,
+      max: 730,
       limitDays: 730,
     });
-    for (const days of [29, 366, 30.5, '60', null]) {
+    for (const days of [29, 731, 30.5, '60', null]) {
       expect((await send('PUT', '/settings/retention', { days })).status, String(days)).toBe(400);
     }
     expect((await dataOf(await send('PUT', '/settings/retention', { days: 60 }))).days).toBe(60);

@@ -54,7 +54,7 @@ Every change carries the version the administrator was looking at. If somebody e
 
 | Who starts it | What stays |
 |---|---|
-| time: 180 days after closing (30 to 365, set in the administration), at the latest 730 days after sending | kind, place, dates, state, statement of the office, and the description and photographs that were published |
+| time: 730 days after sending; the administration can set less, 30 to 730 days after closing | kind, place, dates, state, statement of the office, and the description and photographs that were published |
 | the resident by the private link, or an administrator when asked | the same without any description or photograph |
 
 Deleting a whole report removes everything including its history; only its number stays in the log. When the database is restored from a copy, personal data erased

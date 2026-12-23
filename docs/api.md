@@ -52,7 +52,7 @@ administration (403).
 
 | Address | Parameters | Notes |
 |---|---|---|
-| `POST /admin/auth/login` | `username`, `password` | Sets the cookies; 429 after 20 attempts in 15 minutes |
+| `POST /admin/auth/login` | `username`, `password` | Sets the cookies; 429 after 20 failed attempts with one name, or 100 from one address, in 15 minutes |
 | `POST /admin/auth/refresh` | cookie | Renews the session |
 | `POST /admin/auth/logout` | cookie | |
 | `GET /admin/auth/me` | cookie | The administrator or `null`; 401 when the session should be renewed |
@@ -77,4 +77,4 @@ administration (403).
 | `GET`, `PUT /admin/reports/:id/photos/:photoId` | `size=small`; `isPublic` | Shows a photograph; publishes or hides it |
 | `GET`, `DELETE /admin/reports/:id/personal-data` | | A JSON file for the person who asks; erasure |
 | `GET /admin/logs/activity`, `/inventory`, `/imports` | `page`, `limit` | |
-| `GET`, `PUT /admin/settings/retention` | `days`, 30 to 365 | |
+| `GET`, `PUT /admin/settings/retention` | `days`, 30 to 730 | |

@@ -42,9 +42,9 @@ export const isCategoryOf = (kind: ReportKind, value: unknown): value is string 
   isOneOf<string>(REPORT_CATEGORIES[kind], value);
 
 /** Versions of the privacy text residents may agree to: the newest first. The text is on the public site. */
-export const CONSENT_VERSIONS = ['2026-12-22'] as const;
+export const CONSENT_VERSIONS = ['2026-12-23'] as const;
 
-/** Personal data goes away this long after a report is closed; the administrator may choose another number. */
-export const RETENTION_DAYS = { default: 180, min: 30, max: 365 } as const;
-/** And at the latest this long after it was sent, closed or not. */
+/** Personal data goes away at the latest this long after a report was sent, closed or not. */
 export const RETENTION_LIMIT_DAYS = 730;
+/** The administrator may choose a shorter time, counted from the day the report is closed. */
+export const RETENTION_DAYS = { default: RETENTION_LIMIT_DAYS, min: 30, max: RETENTION_LIMIT_DAYS } as const;

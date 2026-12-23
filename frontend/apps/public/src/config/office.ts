@@ -9,4 +9,4 @@ export const OFFICE = {
 } as const;
 
 /** The version of the text about personal data. A new text needs a new version, here and in the server (reportRules.ts). */
-export const CONSENT_VERSION = '2026-12-22';
+export const CONSENT_VERSION = '2026-12-23';

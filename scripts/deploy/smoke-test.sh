@@ -47,6 +47,13 @@ expect 200 "$ADMIN_HOST" /api/site
 expect 401 "$ADMIN_HOST" /api/admin/reports/overview
 expect 403 "$ADMIN_HOST" /api/lamps
 expect 404 unknown.example /
+expect 200 "$PUBLIC_HOST" /moje
+expect 200 "$ADMIN_HOST" /reports/5
+for host in "$PUBLIC_HOST" "$ADMIN_HOST"; do
+  expect 404 "$host" /.env
+  expect 404 "$host" /nonsense
+  expect 404 "$host" /assets/nonsense.js
+done
 
 echo "Search engines get full addresses of the public pages and stay out of the admin."
 page() { compose exec -T web curl -s -i -H "Host: $1" "http://$name-web:8080$2"; }
@@ -57,6 +64,12 @@ if page "$PUBLIC_HOST" / | grep -qi '^X-Robots-Tag'; then exit 1; fi
 page "$PUBLIC_HOST" '/report?lamp=1' | grep -qi '^X-Robots-Tag: noindex'
 page "$PUBLIC_HOST" /moje | grep -qi '^X-Robots-Tag: noindex'
 page "$ADMIN_HOST" /login | grep -qi '^X-Robots-Tag: noindex'
+
+echo "The page and the lists are compressed."
+for path in /map /api/site; do
+  headers="$(compose exec -T web curl -s -I -H 'Accept-Encoding: gzip' -H "Host: $PUBLIC_HOST" "http://$name-web:8080$path")"
+  grep -qi '^Content-Encoding: gzip' <<< "$headers" || { echo "$path is not compressed." >&2; exit 1; }
+done
 
 sql() { compose exec -T db psql -v ON_ERROR_STOP=1 -qAt -U postgres -d "$DB_NAME" -c "$1"; }
 sql "INSERT INTO light_points (inventory_number, geom) VALUES ('SMOKE-1', ST_SetSRID(ST_MakePoint(21.2, 48.71), 4326))"

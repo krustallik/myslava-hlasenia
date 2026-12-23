@@ -1,5 +1,11 @@
 const days = (count: number) => `${count} ${count === 1 ? 'deň' : count >= 2 && count <= 4 ? 'dni' : 'dní'}`;
 
+/** Whole years as years: a law and a person count them so. */
+const period = (count: number) => {
+  const years = count / 365;
+  return Number.isInteger(years) ? `${years} ${years === 1 ? 'rok' : 'roky'}` : days(count);
+};
+
 export const sk = {
   title: 'Hlásenia Myslava',
   description: 'Nahláste nesvietiacu lampu alebo neporiadok v Košiciach-Myslave.',
@@ -160,7 +166,7 @@ export const sk = {
       ],
       [
         'Ako dlho ich máme',
-        `Kontakt a všetko, čo úrad nezverejnil (opis, fotografie), sa automaticky vymaže ${days(count)} po uzavretí hlásenia, najneskôr ${days(limitDays)} po jeho odoslaní. V zálohách ostanú najviac ďalších 30 dní.`,
+        `Kontakt a všetko, čo úrad nezverejnil (opis, fotografie), sa automaticky vymaže ${count < limitDays ? `${period(count)} po uzavretí hlásenia, najneskôr ${period(limitDays)} po jeho odoslaní` : `${period(limitDays)} po odoslaní hlásenia`}. V zálohách ostanú najviac ďalších 30 dní.`,
       ],
       [
         'Vaše práva',

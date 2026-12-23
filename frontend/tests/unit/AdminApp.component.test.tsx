@@ -133,7 +133,7 @@ beforeEach(() => {
     pagination: { page: 1, limit: 25, totalPages: 1 },
     summary: { toCreate: 1, toUpdate: 0, unchanged: 0, skipped: 0, errors: 0 },
   });
-  api.getRetention.mockResolvedValue({ days: 180, min: 30, max: 365, limitDays: 730 });
+  api.getRetention.mockResolvedValue({ days: 730, min: 30, max: 730, limitDays: 730 });
   api.getArea.mockResolvedValue(null);
   api.getActivityLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
   api.getInventoryAuditLogs.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0 });
