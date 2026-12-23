@@ -6,6 +6,7 @@ import shared from '@admin/styles/adminShared.module.css';
 import { updateAdminQuery } from '@admin/utils/adminUrlState';
 import { errorMessage } from '@admin/utils/errorMessage';
 import styles from './AdminReportsPage.module.css';
+import { rememberReports } from './lastReports';
 import { ReportFilterBar } from './ReportFilterBar';
 import { readFilters } from './reportFilters';
 import { ReportsList } from './ReportsList';
@@ -28,6 +29,7 @@ export function AdminReportsPage() {
   const [search, setSearch] = useState(lastSearch);
   const [exportState, setExportState] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const address = params.toString();
+  useEffect(() => rememberReports(address && `?${address}`), [address]);
   const filters = useMemo(() => ({ ...readFilters(new URLSearchParams(address)), search }), [address, search]);
 
   useEffect(() => {

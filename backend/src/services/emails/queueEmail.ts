@@ -1,11 +1,8 @@
 import type { PoolClient } from 'pg';
 import type { ReportStatus } from '../../domain/reportRules.js';
+import { MAILBOX_IS_SET_UP } from './mailerState.js';
 
 type Client = Pick<PoolClient, 'query'>;
-
-/** Letters wait only where somebody has set up a mailbox and it has worked lately. */
-const MAILBOX_IS_SET_UP = `EXISTS (
-  SELECT 1 FROM app_settings WHERE key = 'mailer' AND updated_at > NOW() - INTERVAL '7 days')`;
 
 /** Anybody can type the address of a stranger into the form. */
 const MOST_FOR_ONE_ADDRESS_A_DAY = 10;

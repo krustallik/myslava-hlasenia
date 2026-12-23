@@ -108,7 +108,9 @@ export const adminApi = {
   exportReports: (filters: ReportFilters) =>
     downloadFile('/admin/reports/export', 'hlasenia.csv', jsonRequest('POST', filters)),
   getReport: (id: number) => http.get<ReportDetail>(`/admin/reports/${id}`),
-  changeReport: (id: number, change: ReportChange) => http.patch<ReportDetail>(`/admin/reports/${id}`, change),
+  /** `version` is the state the change was based on; the server refuses to overwrite a newer one. */
+  changeReport: (id: number, change: ReportChange & { version: number }) =>
+    http.patch<ReportDetail>(`/admin/reports/${id}`, change),
   deleteReport: (id: number) => http.delete<null>(`/admin/reports/${id}`),
   getReportPhoto: (id: number, photoId: string, size: 'small' | 'full') =>
     readBlob(`/admin/reports/${id}/photos/${photoId}${size === 'small' ? '?size=small' : ''}`),

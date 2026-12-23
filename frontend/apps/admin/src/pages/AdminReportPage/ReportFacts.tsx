@@ -7,6 +7,7 @@ import shared from '@admin/styles/adminShared.module.css';
 import type { ReportDetail } from '@admin/types/reports';
 import { formatOperatorDateTime } from '@admin/utils/formatOperatorDateTime';
 import styles from './AdminReportPage.module.css';
+import { useReportChange, type ReportProps } from './useReportChange';
 
 function LampLink({ report: { lightPointId, inventoryNumber, otherOpenForLamp } }: { report: ReportDetail }) {
   if (lightPointId === null) return <>{inventoryNumber} (lampa už v zozname nie je)</>;
@@ -23,7 +24,28 @@ function LampLink({ report: { lightPointId, inventoryNumber, otherOpenForLamp } 
   );
 }
 
-export function ReportFacts({ report }: { report: ReportDetail }) {
+/** Nobody sees the words of the resident on the map until the office has read them. */
+function PublishDescription(props: ReportProps) {
+  const { descriptionPublic } = props.report;
+  const { save, saving, failure } = useReportChange(props);
+  return (
+    <>
+      <label className={shared.checkboxRow}>
+        <input
+          type="checkbox"
+          checked={saving ? !descriptionPublic : descriptionPublic}
+          disabled={saving}
+          onChange={(event) => void save({ descriptionPublic: event.target.checked })}
+        />
+        <span>Ukázať opis na mape (najprv skontrolujte, či v ňom nie sú mená alebo iné osobné údaje)</span>
+      </label>
+      {failure}
+    </>
+  );
+}
+
+export function ReportFacts(props: ReportProps) {
+  const { report } = props;
   const theme = useOutletContext<AdminTheme>();
   const area = useArea();
   const { kind, latitude, longitude, description, submittedAt, closedAt } = report;
@@ -32,6 +54,7 @@ export function ReportFacts({ report }: { report: ReportDetail }) {
     <section className={shared.card}>
       <h2 className={styles.title}>Opis od obyvateľa</h2>
       <p className={styles.text}>{description ?? '—'}</p>
+      {kind === 'disorder' && description && <PublishDescription {...props} />}
       <div className={styles.map}>
         {area && <PlacePreview area={area} theme={theme} place={{ latitude, longitude }} />}
       </div>

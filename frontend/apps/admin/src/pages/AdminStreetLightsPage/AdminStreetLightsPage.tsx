@@ -154,6 +154,7 @@ export function AdminStreetLightsPage() {
             rowKey={(lamp) => lamp.id}
             sort={{ by: sortBy, order: sortOrder, onSort: sort }}
             busy={loading}
+            rowsOpen
           />
           {!loading && lamps.length === 0 && (
             <p className={shared.emptyState}>

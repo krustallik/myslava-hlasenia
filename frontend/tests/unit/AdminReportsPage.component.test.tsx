@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AREA } from './support/area';
 import './support/leafletInJsdom';
 import { AdminReportsPage } from '@admin/pages/AdminReportsPage/AdminReportsPage';
+import { lastReports } from '@admin/pages/AdminReportsPage/lastReports';
 
 const { api } = vi.hoisted(() => ({
   api: {
     searchReports: vi.fn(),
     getReportPoints: vi.fn(),
+    getReport: vi.fn(),
+    getReportPhoto: vi.fn(),
     exportReports: vi.fn(),
     getArea: vi.fn(),
     listStreetLights: vi.fn(),
@@ -21,7 +24,7 @@ vi.mock('@admin/services/adminApi', () => ({ adminApi: api }));
 const ROW = {
   id: 7,
   kind: 'lamp',
-  category: 'dark',
+  category: 'not_lit',
   status: 'new',
   latitude: 48.705,
   longitude: 21.205,
@@ -31,6 +34,15 @@ const ROW = {
   inventoryNumber: 'L-3',
   description: 'Nesvieti od pondelka',
   photoCount: 2,
+};
+
+const DETAIL = {
+  ...ROW,
+  contactName: 'Jana Skúšobná',
+  contactPhone: '+421905123456',
+  contactEmail: 'jana@example.test',
+  publicNote: null,
+  photos: [{ id: 'photo-1', width: 800, height: 600, isPublic: false }],
 };
 
 function Address() {
@@ -56,6 +68,10 @@ const lastSearch = () => api.searchReports.mock.calls.at(-1)?.[0];
 beforeEach(() => {
   api.searchReports.mockResolvedValue({ items: [ROW], total: 60, page: 1, limit: 25 });
   api.getReportPoints.mockResolvedValue([ROW]);
+  api.getReport.mockResolvedValue(DETAIL);
+  api.getReportPhoto.mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }));
+  URL.createObjectURL = vi.fn(() => 'blob:photo');
+  URL.revokeObjectURL = vi.fn();
   api.getArea.mockResolvedValue(AREA);
   api.exportReports.mockResolvedValue(undefined);
 });
@@ -101,14 +117,64 @@ describe('AdminReportsPage', () => {
     await waitFor(() => expect(lastSearch().search).toBe(''));
   });
 
-  it('shows the same reports on a map and opens the one that was chosen', async () => {
+  it('opens a report by a click anywhere in its row, but not by selecting a text in it', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const words = await screen.findByText(/Nesvieti od pondelka/);
+    const selection = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'pondelka' } as Selection);
+    await user.click(words);
+    expect(address()).toBe('/reports');
+    selection.mockRestore();
+    await user.click(words);
+    expect(address()).toBe('/reports/7');
+  });
+
+  it('shows everything about the chosen report in a window above its marker', async () => {
     const user = userEvent.setup();
     renderPage('/reports?status=new');
     await user.click(screen.getByRole('button', { name: 'Mapa' }));
     const marker = await screen.findByRole('button', { name: /^Č\. 7: .*lampa L-3, Nové/ });
     expect(api.getReportPoints.mock.calls.at(-1)?.[0]).toMatchObject({ status: 'new' });
     await user.click(marker);
+    const window = within(within(screen.getByRole('region', { name: 'Mapa hlásení' })).getByRole('dialog'));
+    expect(window.getByRole('heading', { name: /Nesvieti/ })).toBeTruthy();
+    expect(window.getByText('Nové')).toBeTruthy();
+    expect(await window.findByText('Nesvieti od pondelka')).toBeTruthy();
+    expect(window.getByRole('link', { name: '+421905123456' }).getAttribute('href')).toBe('tel:+421905123456');
+    expect(await window.findByRole('img', { name: 'Fotografia 1' })).toBeTruthy();
+    expect(api.getReport).toHaveBeenCalledWith(7);
+    expect(address()).toBe('/reports?status=new&view=map');
+    expect(lastReports()).toBe('/reports?status=new&view=map');
+    await user.click(window.getByRole('link', { name: 'Otvoriť a vybaviť' }));
     expect(address()).toBe('/reports/7');
+  });
+
+  it('closes the window by a click on the map next to it', async () => {
+    const user = userEvent.setup();
+    renderPage('/reports?view=map');
+    await user.click(await screen.findByRole('button', { name: /^Č\. 7/ }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(document.querySelector('.leaflet-container')!, { clientX: 10, clientY: 10 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('puts the reports of one lamp behind one marker, with the most urgent status', async () => {
+    const user = userEvent.setup();
+    api.getReportPoints.mockResolvedValue([
+      { ...ROW, id: 9, status: 'resolved' },
+      { ...ROW, id: 8, status: 'in_progress', category: 'tilted' },
+      ROW,
+    ]);
+    renderPage('/reports?view=map');
+    await user.click(await screen.findByRole('button', { name: 'Lampa L-3: 3 hlásenia, Nové' }));
+    expect(screen.queryByRole('button', { name: /^Č\. / })).toBeNull();
+    const window = within(screen.getByRole('dialog', { name: /Lampa L-3/ }));
+    expect(window.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Č. 9: Nesvieti', '/reports/9'],
+      ['Č. 8: Naklonený stĺp', '/reports/8'],
+      ['Č. 7: Nesvieti', '/reports/7'],
+    ]);
+    expect(api.getReport).not.toHaveBeenCalled();
   });
 
   it('can be limited to one lamp and back', async () => {
@@ -120,7 +186,7 @@ describe('AdminReportsPage', () => {
   });
 
   it('ignores unknown values in the address', async () => {
-    renderPage('/reports?kind=ufo&category=dark&status=lost&period=never&lamp=-1&sortBy=password');
+    renderPage('/reports?kind=ufo&category=not_lit&status=lost&period=never&lamp=-1&sortBy=password');
     await screen.findByRole('link', { name: '7' });
     expect(lastSearch()).toMatchObject({ status: 'open', period: 'all', sortBy: 'id' });
     expect(lastSearch().kind ?? lastSearch().category ?? lastSearch().lightPointId).toBeUndefined();

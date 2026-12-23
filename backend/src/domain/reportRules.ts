@@ -9,6 +9,16 @@ export const REPORT_KINDS = Object.keys(REPORT_CATEGORIES) as ReportKind[];
 
 export const REPORT_STATUSES = ['new', 'in_progress', 'resolved', 'rejected'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
+/** Somebody still has to do something about these. */
+export const OPEN_STATUSES = ['new', 'in_progress'] as const satisfies readonly ReportStatus[];
+
+/** Where a report may go from each status. A closed one is opened again before anything else happens to it. */
+export const NEXT_STATUSES: Record<ReportStatus, readonly ReportStatus[]> = {
+  new: ['in_progress', 'resolved', 'rejected'],
+  in_progress: ['resolved', 'rejected'],
+  resolved: ['in_progress'],
+  rejected: ['in_progress'],
+};
 
 /** How far back a map or a list looks. */
 export const PERIOD_INTERVALS = {

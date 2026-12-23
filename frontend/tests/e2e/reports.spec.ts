@@ -103,10 +103,15 @@ test('a disorder goes from the map to the office, back to the map, and its sende
   await axe(admin);
   await admin.getByRole('checkbox', { name: 'Na mape', exact: true }).first().click();
   await expect(admin.getByText(/^Fotografia zverejnená/)).toBeVisible();
-  await admin.getByRole('checkbox', { name: /^Zverejniť opis/ }).check();
-  await admin.getByRole('radio', { name: 'Vyriešené' }).click();
-  await admin.getByRole('textbox', { name: /^Vyjadrenie úradu/ }).fill('Odviezli sme ju.');
-  await admin.getByRole('button', { name: 'Uložiť zmeny' }).click();
+  await admin.getByRole('checkbox', { name: /^Ukázať opis na mape/ }).click();
+  await expect(admin.getByText(/^Opis zverejnený/)).toBeVisible();
+  // One step after another: the page says what to do now and what it will cause.
+  await admin.getByRole('button', { name: 'Začať riešiť' }).click();
+  await expect(admin.getByText('Pracuje sa na tom')).toBeVisible();
+  await admin.getByRole('button', { name: 'Označiť ako vyriešené' }).click();
+  await admin.getByRole('textbox', { name: /^Správa pre obyvateľa/ }).fill('Odviezli sme ju.');
+  await axe(admin);
+  await admin.getByRole('button', { name: 'Uzavrieť hlásenie' }).click();
   await expect(admin.getByText(/^Stav: Vyriešené/)).toBeVisible();
 
   await page.reload();
@@ -233,6 +238,10 @@ test('the reports of the admin fit a phone, and their map opens a report', async
   await page.getByRole('button', { name: 'Mapa' }).click();
   // The solved disorder is not among the open reports, so the lamp stands alone.
   await page.getByRole('button', { name: /^Č\. \d+: .*lampa E2E-SEED-1/ }).click();
+  const above = page.getByRole('region', { name: 'Mapa hlásení' }).getByRole('dialog');
+  await expect(above.getByRole('link', { name: '+421905123456' })).toBeVisible();
+  await axe(page);
+  await above.getByRole('link', { name: 'Otvoriť a vybaviť' }).click();
   await expect(page.getByRole('link', { name: 'E2E-SEED-1' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await axe(page);

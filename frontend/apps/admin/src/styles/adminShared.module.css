@@ -171,18 +171,25 @@
   flex-direction: column;
   gap: var(--space-sm);
 }
-.field input {
+.field input,
+.field textarea {
   padding: var(--space-sm);
   color: var(--color-text);
   background: var(--color-surface);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
 }
-.field input:focus-visible {
+.field textarea {
+  width: 100%;
+  resize: vertical;
+}
+.field input:focus-visible,
+.field textarea:focus-visible {
   outline: 3px solid var(--color-primary);
   outline-offset: 2px;
 }
-.field input[aria-invalid='true'] {
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
   border-color: var(--color-danger);
 }
 

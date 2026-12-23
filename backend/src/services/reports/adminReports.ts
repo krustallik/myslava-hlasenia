@@ -1,6 +1,8 @@
 import { pool } from '../../db/pool.js';
+import { isEmail } from '../../domain/reportInput.js';
 import { AppError } from '../../utils/AppError.js';
 import { clampInteger, parseRecordId } from '../../utils/requestNumbers.js';
+import { MAILBOX_IS_SET_UP } from '../emails/mailerState.js';
 import { buildReportFilter } from './adminReportFilters.js';
 
 const LIST_COLUMNS = `
@@ -70,6 +72,13 @@ export async function getReport(id: number) {
             (SELECT jsonb_agg(jsonb_build_object('id', e.id, 'at', e.created_at, 'action', e.action, 'status', e.status,
                                                  'admin', e.actor_username_snapshot) ORDER BY e.id)
                FROM report_events e WHERE e.report_id = r.id) AS events,
+            COALESCE(
+              (SELECT jsonb_agg(jsonb_build_object(
+                        'id', m.id, 'kind', m.kind, 'at', COALESCE(m.sent_at, m.failed_at, m.created_at), 'error', m.error,
+                        'state', CASE WHEN m.sent_at IS NOT NULL THEN 'sent'
+                                      WHEN m.failed_at IS NOT NULL THEN 'failed' ELSE 'waiting' END) ORDER BY m.id)
+                 FROM report_emails m WHERE m.report_id = r.id), '[]'::jsonb) AS emails,
+            ${MAILBOX_IS_SET_UP} AS "mailboxIsSetUp",
             (SELECT COUNT(*)::integer FROM reports o
               WHERE o.id <> r.id AND o.light_point_id = r.light_point_id
                 AND o.status IN ('new', 'in_progress')) AS "otherOpenForLamp"
@@ -77,7 +86,10 @@ export async function getReport(id: number) {
     [id],
   );
   if (!rows[0]) throw new AppError(404, 'Hlásenie sa nenašlo');
-  return rows[0];
+  const { mailboxIsSetUp, ...report } = rows[0];
+  // Whether the resident can get a letter about the next step.
+  const mail = !mailboxIsSetUp ? 'no_mailbox' : isEmail(report.contactEmail) ? 'ready' : 'no_address';
+  return { ...report, mail };
 }
 
 export async function getReportPhoto(id: number, photoId: string, thumbnail: boolean): Promise<Buffer | null> {

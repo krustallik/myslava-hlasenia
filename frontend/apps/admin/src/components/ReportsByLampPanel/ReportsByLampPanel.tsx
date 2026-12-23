@@ -86,7 +86,7 @@ export function ReportsByLampPanel() {
       )}
       {data && lamps.length > 0 && (
         <div className={styles.table}>
-          <DataTable columns={COLUMNS} rows={lamps} rowKey={(lamp) => lamp.id} busy={loading} />
+          <DataTable columns={COLUMNS} rows={lamps} rowKey={(lamp) => lamp.id} busy={loading} rowsOpen />
           <AdminPagination
             label="Stránkovanie svetelných bodov"
             page={page}

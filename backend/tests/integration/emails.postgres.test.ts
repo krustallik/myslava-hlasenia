@@ -81,6 +81,29 @@ describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
     ]);
   });
 
+  it('are shown to the office: whether one can leave, and what became of those before', async () => {
+    const { answers, work } = await startAll();
+    const { send } = await signedIn();
+    const detail = async (id: number) => (await jsonOf(send('GET', `/reports/${id}`))).data;
+    const { number, token } = await report();
+    expect(await detail(number)).toMatchObject({ mail: 'ready', emails: [{ kind: 'received', state: 'waiting' }] });
+    await work();
+    answers.RCPT = '550 No such user <obyvatel@example.test>';
+    await send('PATCH', `/reports/${number}`, { version: 1, status: 'resolved' });
+    await work();
+    const { emails } = await detail(number);
+    expect(emails).toMatchObject([
+      { kind: 'received', state: 'sent', error: null },
+      { kind: 'resolved', state: 'failed', error: 'EENVELOPE 550' },
+    ]);
+    expect(emails[0].at).toEqual(expect.any(String));
+
+    await fetch(`${baseUrl}/api/my-report/personal-data`, { method: 'DELETE', headers: { 'x-report-token': token } });
+    expect((await detail(number)).mail).toBe('no_address');
+    await pool.query("DELETE FROM app_settings WHERE key = 'mailer'");
+    expect(await detail((await report()).number)).toMatchObject({ mail: 'no_mailbox', emails: [] });
+  });
+
   it('do not announce what the office took back before they left', async () => {
     const { letters, work } = await startAll();
     const { send } = await signedIn();

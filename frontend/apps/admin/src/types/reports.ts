@@ -60,6 +60,15 @@ export interface ReportEvent {
   admin: string | null;
 }
 
+export interface ReportEmail {
+  id: number;
+  kind: 'received' | 'resolved' | 'rejected';
+  state: 'waiting' | 'sent' | 'failed';
+  at: string;
+  /** Why it could not be delivered, as a code. */
+  error: string | null;
+}
+
 export interface ReportDetail extends ReportPoint {
   /** Goes back with every change, so that two administrators do not overwrite each other. */
   version: number;
@@ -78,16 +87,20 @@ export interface ReportDetail extends ReportPoint {
   personalDataRemovedBy: 'retention' | 'resident' | 'admin' | null;
   photos: ReportPhoto[];
   events: ReportEvent[];
+  emails: ReportEmail[];
+  /** Whether the resident can get a letter about the next step. */
+  mail: 'ready' | 'no_address' | 'no_mailbox';
   otherOpenForLamp: number;
 }
 
+/** Only what changes. What the resident has reported is not here: the office cannot change it. */
 export interface ReportChange {
-  version: number;
-  status: ReportStatus;
-  category: string;
-  publicNote: string;
-  internalNote: string;
-  descriptionPublic: boolean;
+  status?: ReportStatus;
+  publicNote?: string;
+  internalNote?: string;
+  descriptionPublic?: boolean;
+  /** A solved report closes also the other open reports of its lamp. */
+  sameLamp?: boolean;
 }
 
 export interface DashboardOverview {
