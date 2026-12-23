@@ -18,8 +18,8 @@ export interface ReportInput {
   contact: { name: string | null; phone: string; email: string };
   consentVersion: string;
   locale: 'sk' | 'en';
+  /** The same for every attempt to send one form. */
   attemptId: string;
-  trackingToken: string;
 }
 
 /** `field` tells the form which question to show again. */
@@ -53,12 +53,14 @@ export function normalizePhone(value: unknown): string | null {
   return /^\+[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
 
+export const isEmail = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= MAX_EMAIL_LENGTH &&
+  /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/.test(value);
+
 function readEmail(value: unknown): string | null {
   const email = cleanText(value);
-  return email.length <= MAX_EMAIL_LENGTH &&
-    /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/.test(email)
-    ? email
-    : null;
+  return isEmail(email) ? email : null;
 }
 
 function need<Value>(value: Value | null | undefined | false, field: string): Value {
@@ -92,7 +94,7 @@ export function readReportInput(body: Record<string, unknown>): ReportInput {
   if (!isOneOf<string>(CONSENT_VERSIONS, consentVersion)) {
     throw new ReportInputError('consent', 'REPORT_CONSENT_OUTDATED');
   }
-  const { attemptId, trackingToken, locale } = body;
+  const { attemptId, locale } = body;
   return {
     kind,
     category,
@@ -107,10 +109,9 @@ export function readReportInput(body: Record<string, unknown>): ReportInput {
     consentVersion,
     locale: locale === 'en' ? 'en' : 'sk',
     attemptId: need(isUuid(attemptId) && attemptId.toLowerCase(), 'attemptId'),
-    trackingToken: need(isTrackingToken(trackingToken) && trackingToken, 'trackingToken'),
   };
 }
 
-/** 32 random bytes made by the browser of the resident. */
+/** The secret of a private link, see services/reports/privateLink.ts. */
 export const isTrackingToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);

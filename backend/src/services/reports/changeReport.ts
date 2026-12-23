@@ -10,6 +10,7 @@ import {
   type ReportStatus,
 } from '../../domain/reportRules.js';
 import { AppError } from '../../utils/AppError.js';
+import { queueStatus } from '../emails/queueEmail.js';
 import { recordEvent, type Actor, type ReportAction } from './events.js';
 import { removePersonalData } from './personalData.js';
 
@@ -86,6 +87,7 @@ export async function changeReport(id: number, body: Record<string, unknown>, ac
       [id, next.status, next.category, next.publicNote, next.internalNote, next.descriptionPublic],
     );
     for (const [action, status] of actions) await recordEvent(client, id, action, actor, status ?? null);
+    if (next.status !== current.status) await queueStatus(client, id, next.status);
   });
 }
 

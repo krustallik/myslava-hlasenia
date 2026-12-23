@@ -75,7 +75,6 @@ describe('the public form', () => {
     ['email', { email: 'a@b.sk, c@d.sk' }],
     ['consent', { consentVersion: undefined }],
     ['attemptId', { attemptId: '1' }],
-    ['trackingToken', { trackingToken: 'short' }],
   ])('refuses a wrong %s', (field, fields) => {
     expect(fieldOf(fields)).toBe(field);
   });

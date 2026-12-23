@@ -1,14 +1,13 @@
-import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from '../../db/pool.js';
 import { inTransaction } from '../../db/transaction.js';
 import { isInArea, type Position } from '../../domain/area.js';
 import type { ReportInput } from '../../domain/reportInput.js';
 import { AppError } from '../../utils/AppError.js';
+import { queueReceived } from '../emails/queueEmail.js';
 import { recordEvent } from './events.js';
 import { preparePhoto } from './photos.js';
-
-export const hashToken = (token: string): Buffer => createHash('sha256').update(token).digest();
+import { hashToken, linkToken } from './privateLink.js';
 
 interface Place extends Position {
   lightPointId: number | null;
@@ -39,18 +38,17 @@ async function findPlace(client: PoolClient, { lightPointId, position }: ReportI
 
 export interface Receipt {
   number: number;
+  /** The secret of the page where the resident follows the report. */
+  token: string;
   /** The same form arrived before, usually because the first answer got lost on the way. */
   duplicate: boolean;
 }
 
-async function findEarlier(input: ReportInput): Promise<Receipt | null> {
-  const { rows } = await pool.query<{ id: number; sameSender: boolean }>(
-    `SELECT id, tracking_token_hash = $2 AS "sameSender" FROM reports WHERE submission_attempt_id = $1`,
-    [input.attemptId, hashToken(input.trackingToken)],
-  );
-  if (!rows[0]) return null;
-  if (!rows[0].sameSender) throw new AppError(409, 'This form was already used.', { code: 'REPORT_INVALID' });
-  return { number: rows[0].id, duplicate: true };
+async function findEarlier({ attemptId }: ReportInput): Promise<Receipt | null> {
+  const { rows } = await pool.query<{ id: number }>('SELECT id FROM reports WHERE submission_attempt_id = $1', [
+    attemptId,
+  ]);
+  return rows[0] ? { number: rows[0].id, token: linkToken(attemptId), duplicate: true } : null;
 }
 
 const isTaken = (error: unknown) =>
@@ -58,6 +56,7 @@ const isTaken = (error: unknown) =>
 
 /** Stores the report, its photographs and the consent together, or nothing at all. */
 export async function submitReport(input: ReportInput, uploads: readonly Buffer[]): Promise<Receipt> {
+  const token = linkToken(input.attemptId);
   const earlier = await findEarlier(input);
   if (earlier) return earlier;
 
@@ -87,7 +86,7 @@ export async function submitReport(input: ReportInput, uploads: readonly Buffer[
           input.consentVersion,
           input.locale,
           input.attemptId,
-          hashToken(input.trackingToken),
+          hashToken(token),
         ],
       );
       const { id } = rows[0];
@@ -99,7 +98,8 @@ export async function submitReport(input: ReportInput, uploads: readonly Buffer[
         );
       }
       await recordEvent(client, id, 'submitted', null, 'new');
-      return { number: id, duplicate: false };
+      await queueReceived(client, id);
+      return { number: id, token, duplicate: false };
     });
   } catch (error) {
     // The same form arrived twice at the same moment; the other request won.

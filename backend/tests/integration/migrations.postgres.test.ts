@@ -74,7 +74,7 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
       await installTrigramExtension(pool);
       await runMigrations(pool);
       const firstLedger = await pool.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
-      expect(firstLedger.rows.map((row) => row.version)).toEqual(['0001']);
+      expect(firstLedger.rows.map((row) => row.version)).toEqual(['0001', '0002']);
       const sourceMigration = fs.readFileSync(
         path.resolve(process.cwd(), 'src/db/migrations/0001_initial.sql'),
         'utf8',
@@ -181,13 +181,44 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
       await installTrigramExtension(pool);
       await Promise.all([runMigrations(pool), runMigrations(second)]);
       const before = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
-      expect(before.rows.map((row) => row.version)).toEqual(['0001']);
+      expect(before.rows.map((row) => row.version)).toEqual(['0001', '0002']);
       await pool.query("UPDATE schema_migrations SET checksum=repeat('0',64) WHERE version='0001'");
       await expect(runMigrations(pool)).rejects.toThrow(/checksum\/name mismatch/i);
       const after = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
       expect(after.rows).toEqual(before.rows);
     } finally {
       await second.end();
+      await pool.end();
+    }
+  });
+
+  it('changes a database that already has reports without losing any', async () => {
+    const { pool } = await createDatabase();
+    try {
+      await installTrigramExtension(pool);
+      const first = fs.readFileSync(path.resolve(process.cwd(), 'src/db/migrations/0001_initial.sql'), 'utf8');
+      await pool.query(first);
+      await pool.query(
+        'CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, name TEXT, checksum CHAR(64), applied_at TIMESTAMPTZ DEFAULT NOW())',
+      );
+      await pool.query("INSERT INTO schema_migrations (version, name, checksum) VALUES ('0001', 'initial', $1)", [
+        migrationChecksum(first),
+      ]);
+      await pool.query(
+        `INSERT INTO reports (kind, category, inventory_number_snapshot, geom, contact_email, contact_phone, consent_version,
+                              locale, submission_attempt_id, tracking_token_hash)
+         SELECT 'lamp', category, 'L-1', ST_SetSRID(ST_MakePoint(21.2, 48.71), 4326), 'a@example.test', '+421900000000',
+                'v', 'sk', gen_random_uuid(), sha256(gen_random_uuid()::text::bytea)
+           FROM unnest(ARRAY['not_lit', 'damaged_base']) AS category`,
+      );
+      await runMigrations(pool);
+      const { rows } = await pool.query('SELECT category, contact_email, version FROM reports ORDER BY id');
+      expect(rows).toEqual([
+        { category: 'not_lit', contact_email: 'a@example.test', version: 1 },
+        // The foot of a pole is no longer a kind of its own.
+        { category: 'damaged_pole', contact_email: 'a@example.test', version: 2 },
+      ]);
+    } finally {
       await pool.end();
     }
   });
@@ -221,7 +252,7 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
         { status: "'lost'" },
         { status: "'resolved'" },
         { closed_at: 'NOW()' },
-        { contact_email: 'NULL' },
+        { contact_phone: "repeat('1', 61)" },
         { personal_data_removed_at: 'NOW()' },
         { tracking_token_hash: "'\\x00'" },
       ] as Array<Record<string, string>>) {

@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { applyRetention } from '../../src/services/reports/personalData.js';
 import { baseUrl, cleanUpAfterEachTest, jsonOf, seedLamp, signedIn, startApi } from '../support/apiServer.js';
-import { INSIDE, newToken, phonePhoto, reportForm } from '../support/reportForm.js';
+import { INSIDE, phonePhoto, reportForm } from '../support/reportForm.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 cleanUpAfterEachTest();
 
-async function submit(fields: Parameters<typeof reportForm>[0] = {}, photos: Buffer[] = []): Promise<number> {
+type Fields = Parameters<typeof reportForm>[0];
+
+async function submitted(fields: Fields = {}, photos: Buffer[] = []): Promise<{ number: number; token: string }> {
   const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: reportForm(fields, photos) });
   expect(response.status).toBe(201);
-  return (await jsonOf(response)).data.number;
+  return (await jsonOf(response)).data;
 }
+const submit = async (fields?: Fields, photos?: Buffer[]) => (await submitted(fields, photos)).number;
 
 const dataOf = async (response: Response) => {
   const body = await jsonOf(response);
@@ -96,8 +99,7 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
   it('are worked on: status, notes and what the public may see', async () => {
     await startApi();
     const { send, username } = await signedIn();
-    const token = newToken();
-    const id = await submit({ trackingToken: token }, [await phonePhoto(300, 200)]);
+    const { number: id, token } = await submitted({}, [await phonePhoto(300, 200)]);
     const report = await dataOf(await send('GET', `/reports/${id}`));
     expect(report).toMatchObject({ contactName: 'Skúšobný Obyvateľ', version: 1, photos: [{ isPublic: false }] });
 

@@ -5,7 +5,8 @@ import sharp from 'sharp';
 export const INSIDE = { latitude: 48.7125, longitude: 21.1985 };
 export const OUTSIDE = { latitude: 48.7208, longitude: 21.2577 };
 
-export const newToken = () => randomBytes(32).toString('base64url');
+/** Looks like the secret of a private link, but belongs to no report. */
+export const strangeToken = () => randomBytes(32).toString('base64url');
 
 export function reportFields(fields: Record<string, string | undefined> = {}): Record<string, string | undefined> {
   return {
@@ -20,7 +21,6 @@ export function reportFields(fields: Record<string, string | undefined> = {}): R
     consentVersion: '2026-12-23',
     locale: 'sk',
     attemptId: randomUUID(),
-    trackingToken: newToken(),
     ...fields,
   };
 }

@@ -49,7 +49,6 @@ async function addReport(
       consentVersion: CONSENT_VERSIONS[0],
       locale: 'sk',
       attemptId: randomUUID(),
-      trackingToken: randomBytes(32).toString('base64url'),
     },
     index % 3 === 0 ? [await photo(40 + index * 10)] : [],
   );

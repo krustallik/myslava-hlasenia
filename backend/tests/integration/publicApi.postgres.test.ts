@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { baseUrl, cleanUpAfterEachTest, jsonOf, seedLamp, startApi } from '../support/apiServer.js';
 import { behindTheBorder } from '../support/area.js';
-import { INSIDE, newToken, OUTSIDE, phonePhoto, reportFields, reportForm } from '../support/reportForm.js';
+import { INSIDE, OUTSIDE, phonePhoto, reportFields, reportForm, strangeToken } from '../support/reportForm.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 cleanUpAfterEachTest();
@@ -94,12 +94,14 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
     const fields = reportFields();
     const answers = await Promise.all([send(fields), send(fields), send(fields)]);
     const receipts = await Promise.all(answers.map(async (answer) => (await jsonOf(answer)).data));
-    expect(new Set(receipts.map(({ number }) => number)).size).toBe(1);
+    const [{ number, token }] = receipts;
+    expect(new Set(receipts.map((receipt) => `${receipt.number} ${receipt.token}`)).size).toBe(1);
     expect(answers.map(({ status }) => status).sort()).toEqual([200, 200, 201]);
-    expect((await jsonOf(send(fields))).data).toEqual({ number: receipts[0].number, duplicate: true });
+    // The first answer got lost on the way, so the second one brings the private link again.
+    expect((await jsonOf(send(fields))).data).toEqual({ number, token, duplicate: true });
     expect(await countReports()).toBe(1);
-    // Somebody who only guessed the number of the form learns nothing.
-    expect((await send({ ...fields, trackingToken: newToken() })).status).toBe(409);
+    expect((await get('/my-report', { 'x-report-token': token })).body.data.number).toBe(number);
+    expect((await jsonOf(send())).data.token).not.toBe(token);
   });
 
   it.each<[string, Fields, number, object]>([
@@ -175,8 +177,7 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
 
   it('follows the report by the private link, and nobody else can', async () => {
     await startApi();
-    const token = newToken();
-    const { number } = (await jsonOf(send({ trackingToken: token }, [await phonePhoto(300, 200)]))).data;
+    const { number, token } = (await jsonOf(send({}, [await phonePhoto(300, 200)]))).data;
     const mine = await get('/my-report', { 'x-report-token': token });
     expect(mine.headers.get('cache-control')).toBe('no-store');
     expect(mine.body.data).toMatchObject({
@@ -193,8 +194,8 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
     const photoUrl = `${baseUrl}/api/my-report/photos/${mine.body.data.photos[0]}?size=small`;
     const photo = await fetch(photoUrl, { headers: { 'x-report-token': token } });
     expect([photo.status, photo.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
-    expect((await fetch(photoUrl, { headers: { 'x-report-token': newToken() } })).status).toBe(404);
-    for (const wrong of [{}, { 'x-report-token': newToken() }, { 'x-report-token': 'x' }]) {
+    expect((await fetch(photoUrl, { headers: { 'x-report-token': strangeToken() } })).status).toBe(404);
+    for (const wrong of [{}, { 'x-report-token': strangeToken() }, { 'x-report-token': 'x' }]) {
       expect(await get('/my-report', wrong as Record<string, string>)).toMatchObject({
         status: 404,
         body: { code: 'REPORT_UNKNOWN' },
@@ -204,8 +205,7 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
 
   it('takes the consent back: everything personal is gone, the bare fact stays', async () => {
     await startApi();
-    const token = newToken();
-    await send({ trackingToken: token }, [await phonePhoto(300, 200)]);
+    const { token } = (await jsonOf(send({}, [await phonePhoto(300, 200)]))).data;
     await pool.query('UPDATE reports SET description_public = TRUE');
     await pool.query('UPDATE report_photos SET is_public = TRUE');
     const withdraw = () =>

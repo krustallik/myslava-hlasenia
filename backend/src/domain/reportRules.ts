@@ -1,15 +1,6 @@
 /** Codes stored in the database. Their names for people are in frontend/shared/reportNames.ts. */
 export const REPORT_CATEGORIES = {
-  lamp: [
-    'not_lit',
-    'goes_out',
-    'group_not_lit',
-    'damaged_pole',
-    'exposed_wires',
-    'tilted',
-    'overgrown',
-    'other',
-  ],
+  lamp: ['not_lit', 'goes_out', 'group_not_lit', 'damaged_pole', 'exposed_wires', 'tilted', 'overgrown', 'other'],
   disorder: ['parking', 'dump', 'full_bin', 'fallen_tree', 'road', 'vandalism', 'animals', 'other'],
 } as const;
 

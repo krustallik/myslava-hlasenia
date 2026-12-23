@@ -62,7 +62,7 @@ BEGIN
     'schema_migrations', 'light_points', 'admins', 'admin_refresh_sessions',
     'import_batches', 'admin_activity_logs', 'import_batch_rows',
     'inventory_audit_events', 'app_settings',
-    'reports', 'report_photos', 'report_events'
+    'reports', 'report_photos', 'report_events', 'report_emails', 'site_visits', 'admin_preferences'
   ] LOOP
     IF to_regclass(format('public.%I', relation_name)) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I OWNER TO myslava_migrator', relation_name);
@@ -75,7 +75,7 @@ BEGIN
   FOREACH sequence_name IN ARRAY ARRAY[
     'light_points_id_seq', 'admins_id_seq', 'import_batches_id_seq',
     'admin_activity_logs_id_seq', 'import_batch_rows_id_seq',
-    'inventory_audit_events_id_seq', 'reports_id_seq', 'report_events_id_seq'
+    'inventory_audit_events_id_seq', 'reports_id_seq', 'report_events_id_seq', 'report_emails_id_seq'
   ] LOOP
     IF to_regclass(format('public.%I', sequence_name)) IS NOT NULL THEN
       EXECUTE format('ALTER SEQUENCE public.%I OWNER TO myslava_migrator', sequence_name);
@@ -144,6 +144,16 @@ BEGIN
     -- The history can be added to, but not rewritten.
     GRANT SELECT, INSERT ON TABLE public.report_events TO myslava_runtime;
     GRANT USAGE, SELECT ON SEQUENCE public.report_events_id_seq TO myslava_runtime;
+  END IF;
+  IF to_regclass('public.report_emails') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.report_emails TO myslava_runtime;
+    GRANT USAGE, SELECT ON SEQUENCE public.report_emails_id_seq TO myslava_runtime;
+  END IF;
+  IF to_regclass('public.site_visits') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE ON TABLE public.site_visits TO myslava_runtime;
+  END IF;
+  IF to_regclass('public.admin_preferences') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_preferences TO myslava_runtime;
   END IF;
 END
 $$;

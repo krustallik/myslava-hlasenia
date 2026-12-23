@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import type { MailConfig } from '../../src/config/mail.js';
+import { pool } from '../../src/db/pool.js';
+import { createMailer } from '../../src/services/emails/mailer.js';
+import { baseUrl, cleanUpAfterEachTest, jsonOf, signedIn, startApi } from '../support/apiServer.js';
+import { reportForm } from '../support/reportForm.js';
+import { startSmtpServer } from '../support/smtpServer.js';
+import { databaseTestsEnabled } from '../support/testDatabase.js';
+
+cleanUpAfterEachTest();
+
+/** The API, a mail server and the process that carries letters from one to the other. */
+async function startAll(change: Partial<MailConfig> = {}) {
+  await startApi();
+  const server = await startSmtpServer();
+  const mailer = createMailer({
+    host: '127.0.0.1',
+    port: server.port,
+    encrypted: false,
+    login: { user: 'hlasenia@example.test', pass: 'synthetic-mailbox-password' },
+    from: 'hlasenia@example.test',
+    site: 'https://hlasenia.example.test',
+    ...change,
+  });
+  await mailer.work();
+  return { ...server, work: () => mailer.work() };
+}
+
+const report = async (fields: Parameters<typeof reportForm>[0] = {}): Promise<{ number: number; token: string }> =>
+  (await jsonOf(fetch(`${baseUrl}/api/reports`, { method: 'POST', body: reportForm(fields) }))).data;
+const myReport = async (token: string) =>
+  (await jsonOf(fetch(`${baseUrl}/api/my-report`, { headers: { 'x-report-token': token } }))).data;
+const queue = async () =>
+  (
+    await pool.query<Record<string, unknown>>(
+      `SELECT kind, attempts, error, sent_at IS NOT NULL AS sent, failed_at IS NOT NULL AS failed,
+              next_attempt_at > NOW() AS later FROM report_emails ORDER BY id`,
+    )
+  ).rows;
+const timePasses = () => pool.query('UPDATE report_emails SET next_attempt_at = NOW()');
+
+describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
+  it('bring the private link, and only the link opens the report', async () => {
+    const { letters, work } = await startAll();
+    const { number, token } = await report({ email: 'jana@example.test', description: 'Tajný opis' });
+    expect((await myReport(token)).linkEmailed).toBe(true);
+    await work();
+    await work();
+    expect(letters).toHaveLength(1);
+    const [{ to, source }] = letters;
+    expect(to).toBe('jana@example.test');
+    expect(source).toContain('To: jana@example.test');
+    expect(source).toContain('hlasenia@example.test');
+    expect(source).toContain('Auto-Submitted: auto-generated');
+    const [, inLetter] = /https:\/\/hlasenia\.example\.test\/moje#([\w-]{43})/.exec(source)!;
+    expect(inLetter).toBe(token);
+    expect(await myReport(inLetter)).toMatchObject({ number, linkEmailed: true });
+    // A stranger may have typed the address, so the letter never repeats what somebody wrote in the form.
+    expect(source).not.toMatch(/Tajný opis|Obyvate|905123/);
+    // Only the hash of the secret is stored.
+    expect(JSON.stringify((await pool.query('SELECT * FROM reports')).rows)).not.toContain(token);
+  });
+
+  it('announce the end of the work with the words of the office', async () => {
+    const { letters, work } = await startAll();
+    const { send } = await signedIn();
+    const { number } = await report({ locale: 'en' });
+    await send('PATCH', `/reports/${number}`, { version: 1, status: 'in_progress' });
+    await work();
+    expect(letters).toHaveLength(1);
+    await send('PATCH', `/reports/${number}`, { version: 2, status: 'resolved', publicNote: 'Odviezli sme to.' });
+    await work();
+    await send('PATCH', `/reports/${number}`, { version: 3, internalNote: 'Hotovo' });
+    await work();
+    expect(letters).toHaveLength(2);
+    expect(letters[1].source).toContain('Odviezli sme to.');
+    expect(letters[1].source).toMatch(/Your report no\. \d+ has been solved/);
+    expect((await queue()).map(({ kind, sent }) => [kind, sent])).toEqual([
+      ['received', true],
+      ['resolved', true],
+    ]);
+  });
+
+  it('do not announce what the office took back before they left', async () => {
+    const { letters, work } = await startAll();
+    const { send } = await signedIn();
+    const { number } = await report();
+    await work();
+    await send('PATCH', `/reports/${number}`, { version: 1, status: 'resolved' });
+    await send('PATCH', `/reports/${number}`, { version: 2, status: 'in_progress' });
+    await work();
+    expect(letters).toHaveLength(1);
+    expect(await queue()).toHaveLength(1);
+  });
+
+  it('never reach somebody who has withdrawn the consent', async () => {
+    const { letters, work } = await startAll();
+    const { token } = await report();
+    await fetch(`${baseUrl}/api/my-report/personal-data`, { method: 'DELETE', headers: { 'x-report-token': token } });
+    await work();
+    expect(letters).toEqual([]);
+    expect(await queue()).toEqual([]);
+  });
+
+  it('are given up when the address does not exist, and tried again when the server is only busy', async () => {
+    const { letters, answers, work } = await startAll();
+    const { token } = await report();
+    answers.RCPT = '550 No such user <obyvatel@example.test>';
+    await work();
+    expect(await queue()).toMatchObject([{ failed: true, error: 'EENVELOPE 550' }]);
+    // The page of the sender then offers the link itself.
+    expect((await myReport(token)).linkEmailed).toBe(false);
+
+    await pool.query('DELETE FROM report_emails');
+    await report();
+    answers.RCPT = '451 Come later';
+    await work();
+    expect(await queue()).toMatchObject([{ sent: false, failed: false, attempts: 1, later: true }]);
+    await work();
+    expect(await queue()).toMatchObject([{ attempts: 1 }]);
+    answers.RCPT = '250 OK';
+    await timePasses();
+    await work();
+    expect(letters).toHaveLength(1);
+    expect(await queue()).toMatchObject([{ sent: true, error: null }]);
+  });
+
+  it('stop after a day of refusals', async () => {
+    const { answers, work } = await startAll();
+    await report();
+    answers.TEXT = '452 Mailbox full';
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await timePasses();
+      await work();
+    }
+    expect(await queue()).toMatchObject([{ failed: true, attempts: 12, error: 'EMESSAGE 452' }]);
+  });
+
+  it('wait, without losing an attempt, while the mailbox itself does not work', async () => {
+    const { letters, answers, work } = await startAll();
+    const first = await report();
+    answers.AUTH = '535 Wrong password';
+    expect(await work()).toBe(false);
+    expect(await queue()).toMatchObject([{ attempts: 0, sent: false, failed: false, later: false }]);
+    // Until it is repaired nobody is promised a letter, but the letters are kept.
+    expect((await myReport(first.token)).linkEmailed).toBe(false);
+    expect((await myReport((await report()).token)).linkEmailed).toBe(false);
+    answers.AUTH = '235 Welcome';
+    expect(await work()).toBe(true);
+    expect(letters).toHaveLength(2);
+    expect((await myReport(first.token)).linkEmailed).toBe(true);
+  });
+
+  it('never send the password over a connection that is not encrypted', async () => {
+    const { heard, letters, work } = await startAll({ encrypted: true });
+    await report();
+    expect(await work()).toBe(false);
+    expect(letters).toEqual([]);
+    expect(heard).toContain('EHLO');
+    expect(heard).not.toContain('AUTH');
+  });
+
+  it('cannot be used to flood a stranger', async () => {
+    const { letters, work } = await startAll();
+    const receipts: Array<{ token: string }> = [];
+    for (let index = 0; index < 11; index += 1) {
+      receipts.push(await report({ email: index % 2 ? 'Jana@Example.test' : 'jana@example.test' }));
+    }
+    await work();
+    expect(letters).toHaveLength(10);
+    expect((await myReport(receipts[10].token)).linkEmailed).toBe(false);
+  });
+
+  it('are not promised or stored where nobody has set up a mailbox', async () => {
+    await startApi();
+    const { token } = await report();
+    expect((await myReport(token)).linkEmailed).toBe(false);
+    expect(await queue()).toEqual([]);
+  });
+});
