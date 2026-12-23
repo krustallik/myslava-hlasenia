@@ -63,12 +63,15 @@ export function MapPopup({
     })
       .setLatLng([latitude, longitude])
       .addTo(map);
+    const element = created.getElement()!;
+    // Leaflet recognises a click in the window by where the button stands. The button that closes the window is
+    // already gone by then, and the map would take the click for a place somebody chose.
+    L.DomEvent.on(element, 'click', L.DomEvent.stopPropagation);
     setPopup(created);
     return () => {
-      const element = created.getElement();
       created.remove();
       // Leaflet lets the window fade out, but its content is already gone.
-      element?.remove();
+      element.remove();
     };
   }, [map, latitude, longitude, lift, covered]);
 
