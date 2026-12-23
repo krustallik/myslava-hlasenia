@@ -19,6 +19,8 @@ interface Props {
   children: ReactNode;
 }
 
+/** A narrower map has room either for a window or for the buttons above the map. */
+export const ROOMY_WIDTH = 480;
 const MARGIN = 12;
 /** The frame of the window and its arrow, which Leaflet adds to the content. */
 const FRAME_WIDTH = 36;
@@ -64,6 +66,18 @@ export function MapPopup({
       element?.remove();
     };
   }, [map, latitude, longitude, lift, covered]);
+
+  // A phone hides the buttons for zooming under the window; two fingers still zoom.
+  useLayoutEffect(() => {
+    const container = map.getContainer();
+    const mark = () => container.toggleAttribute('data-window-only', map.getSize().x < ROOMY_WIDTH);
+    mark();
+    map.on('resize', mark);
+    return () => {
+      map.off('resize', mark);
+      container.removeAttribute('data-window-only');
+    };
+  }, [map]);
 
   // Close to the border the map has to move further than it normally may, to show the whole window.
   useLayoutEffect(() => {

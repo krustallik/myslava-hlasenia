@@ -41,6 +41,10 @@
   border-bottom-color: var(--color-border);
 }
 
+.map[data-window-only] :global(.leaflet-control-zoom) {
+  display: none;
+}
+
 .map :global(.leaflet-bar a.leaflet-disabled) {
   color: var(--color-muted);
 }

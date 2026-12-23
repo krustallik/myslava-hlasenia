@@ -4,14 +4,14 @@ import { useAdminAuth } from '@admin/context/AdminAuthContext';
 
 export function AdminProtectedRoute() {
   const { admin, loading } = useAdminAuth();
-  const location = useLocation();
+  const { pathname, search } = useLocation();
 
   if (loading) {
     return <p>Overujem prihlásenie…</p>;
   }
 
   if (!admin) {
-    return <Navigate to={adminPath('login')} replace state={{ from: location.pathname }} />;
+    return <Navigate to={adminPath('login')} replace state={{ from: `${pathname}${search}` }} />;
   }
 
   return <Outlet />;

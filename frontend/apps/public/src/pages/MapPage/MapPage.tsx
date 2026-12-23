@@ -3,6 +3,7 @@ import type L from 'leaflet';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { Position } from '@shared/map/area';
 import { BaseMap, type MapView } from '@shared/map/BaseMap';
+import { ROOMY_WIDTH } from '@shared/map/MapPopup';
 import markers from '@shared/map/markers.module.css';
 import { useMarkers, type MapPoint } from '@shared/map/useMarkers';
 import { categoryOf, STATUS_NAMES, type Period } from '@shared/reportNames';
@@ -23,8 +24,6 @@ import { PickPanel } from './PickPanel';
 import { usePlaceClick } from './usePlaceClick';
 
 const PERIODS: Period[] = ['month', 'half-year', 'year', 'all'];
-/** A narrower map has room either for a window or for the buttons above the map. */
-const ROOMY_WIDTH = 480;
 const LOCATION_BUTTON_HEIGHT = 56;
 const NO_POINTS: MapPoint[] = [];
 

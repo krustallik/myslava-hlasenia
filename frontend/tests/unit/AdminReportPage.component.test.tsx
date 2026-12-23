@@ -127,6 +127,7 @@ describe('AdminReportPage', () => {
     await press('Označiť ako vyriešené');
     expect(screen.getByText(/^Na adresu jana@example\.test odíde e-mail/)).toBeTruthy();
     expect(screen.getByText(/^Na verejnej mape bude označené ako vyriešené/)).toBeTruthy();
+    expect(screen.getByPlaceholderText('Napríklad: Odpad sme odviezli.')).toBeTruthy();
     await press('Späť');
     expect(screen.queryByText(/odíde e-mail/)).toBeNull();
     expect(api.changeReport).not.toHaveBeenCalled();

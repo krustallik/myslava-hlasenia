@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { ReportKind } from '@shared/reportNames';
 import shared from '@admin/styles/adminShared.module.css';
 import { closingEffects, type Closing } from './closingEffects';
 import styles from './ReportSteps.module.css';
@@ -6,20 +7,24 @@ import { useReportChange, type ReportProps } from './useReportChange';
 
 export const MAX_NOTE = 2000;
 
-const WORDS: Record<Closing, { title: string; message: string; example: string; submit: string }> = {
-  resolved: {
-    title: 'Označiť ako vyriešené',
-    message: 'Správa pre obyvateľa (nepovinná)',
-    example: 'Napríklad: Svietidlo sme vymenili.',
-    submit: 'Uzavrieť hlásenie',
-  },
-  rejected: {
-    title: 'Zamietnuť hlásenie',
-    message: 'Prečo ho zamietate? Obyvateľ si to prečíta.',
-    example: 'Napríklad: Pozemok nepatrí mestskej časti.',
-    submit: 'Zamietnuť hlásenie',
-  },
-};
+const WORDS: Record<Closing, { title: string; message: string; examples: Record<ReportKind, string>; submit: string }> =
+  {
+    resolved: {
+      title: 'Označiť ako vyriešené',
+      message: 'Správa pre obyvateľa (nepovinná)',
+      examples: { lamp: 'Napríklad: Svietidlo sme vymenili.', disorder: 'Napríklad: Odpad sme odviezli.' },
+      submit: 'Uzavrieť hlásenie',
+    },
+    rejected: {
+      title: 'Zamietnuť hlásenie',
+      message: 'Prečo ho zamietate? Obyvateľ si to prečíta.',
+      examples: {
+        lamp: 'Napríklad: Táto lampa nepatrí mestskej časti.',
+        disorder: 'Napríklad: Pozemok nepatrí mestskej časti.',
+      },
+      submit: 'Zamietnuť hlásenie',
+    },
+  };
 
 /** The last step. A letter cannot be taken back, so first it says what will happen. */
 export function CloseReport({ closing, onCancel, ...props }: ReportProps & { closing: Closing; onCancel: () => void }) {
@@ -56,7 +61,7 @@ export function CloseReport({ closing, onCancel, ...props }: ReportProps & { clo
           ref={field}
           rows={3}
           maxLength={MAX_NOTE}
-          placeholder={words.example}
+          placeholder={words.examples[report.kind]}
           aria-invalid={reasonMissing}
           value={message}
           onChange={(event) => setMessage(event.target.value)}

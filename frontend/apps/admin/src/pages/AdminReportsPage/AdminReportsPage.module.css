@@ -62,8 +62,16 @@
 }
 
 .window {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.625rem;
+}
+
+/* What to do next is seen without scrolling. */
+:global(.leaflet-popup-scrolled) .open {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 0 0 0.375rem var(--color-surface);
 }
 
 .window p {

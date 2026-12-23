@@ -60,7 +60,7 @@ function OneReport({ point }: { point: ReportPoint }) {
           )}
         </>
       )}
-      <Link to={adminPath('reports', id)} className={shared.button}>
+      <Link to={adminPath('reports', id)} className={`${shared.button} ${styles.open}`}>
         {open ? 'Otvoriť a vybaviť' : 'Otvoriť hlásenie'}
       </Link>
     </>

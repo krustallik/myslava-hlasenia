@@ -179,6 +179,27 @@ describe('separated admin application', () => {
     expect(await screen.findByText('SYNTHETIC-31')).toBeTruthy();
   });
 
+  it('returns after login to the same view with its filters', async () => {
+    api.me.mockResolvedValueOnce(null);
+    let url = '';
+    render(
+      <MemoryRouter initialEntries={['/logs?tab=activity&page=2']}>
+        <CurrentUrl
+          onChange={(next) => {
+            url = next;
+          }}
+        />
+        <AdminAuthProvider>
+          <AdminApp />
+        </AdminAuthProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.type(await screen.findByLabelText('Používateľské meno'), 'synthetic-admin');
+    await userEvent.type(screen.getByLabelText('Heslo'), 'synthetic-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Prihlásiť sa' }));
+    await waitFor(() => expect(url).toMatch(/^\/logs\?tab=activity/));
+  });
+
   it('restores an existing session from the login URL to the canonical admin root', async () => {
     const onPathChange = vi.fn();
 

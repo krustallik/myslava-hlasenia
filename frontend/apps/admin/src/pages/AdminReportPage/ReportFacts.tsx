@@ -30,7 +30,7 @@ function PublishDescription(props: ReportProps) {
   const { save, saving, failure } = useReportChange(props);
   return (
     <>
-      <label className={shared.checkboxRow}>
+      <label className={`${shared.checkboxRow} ${styles.publish}`}>
         <input
           type="checkbox"
           checked={saving ? !descriptionPublic : descriptionPublic}

@@ -41,6 +41,10 @@
   overflow-wrap: anywhere;
 }
 
+.publish {
+  margin-bottom: var(--space-md);
+}
+
 .map {
   height: 16rem;
   margin-bottom: var(--space-md);

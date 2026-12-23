@@ -52,8 +52,7 @@
   }
 }
 
-.map[data-window='narrow'] .location,
-.map[data-window='narrow'] :global(.leaflet-control-zoom) {
+.map[data-window='narrow'] .location {
   display: none;
 }
 
