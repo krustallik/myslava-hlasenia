@@ -71,13 +71,15 @@ In the settings of your repository:
 
 | Where | Name | Value |
 |---|---|---|
+| Environments → `production` | deployment branches | only `master`, so that no other branch can use the key |
 | Environments → `production` → secret | `DEPLOY_SSH_KEY` | the content of `/root/myslava-deploy-key`; then delete the file |
 | Actions → variables | `DEPLOY_HOST` | address of the server |
 | | `DEPLOY_USER` | `myslava-deploy` |
 | | `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan -t ed25519 <address>`; compare it with `/etc/ssh/ssh_host_ed25519_key.pub` on the server |
 | Branches | rule for `master` | require a pull request and the checks `quality`, `frontend`, `backend`, `browser`, `release` |
 
-From now on every merge into `master` is released.
+From now on every merge into `master` is released. How it went is shown by the job `deploy` under Actions → CI; when it fails, the
+previous version keeps running.
 
 ## 6. Before you open the site
 
