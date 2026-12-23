@@ -4,6 +4,7 @@ import { isInArea, type Area, type Position } from '@shared/map/area';
 import ui from '@/components/ui.module.css';
 import { usePreferences } from '@/i18n/Preferences';
 import styles from './MapPage.module.css';
+import { toPlace } from './usePlaceClick';
 
 interface Props {
   map: L.Map;
@@ -13,25 +14,17 @@ interface Props {
 }
 
 /** Close enough to tell one house from another. */
-const PICK_ZOOM = 17;
-
-/** About a metre; more digits would only pretend to be exact. */
-const round = (degrees: number) => Number(degrees.toFixed(5));
-
-function centerOf(map: L.Map): Position {
-  const { lat, lng } = map.getCenter();
-  return { latitude: round(lat), longitude: round(lng) };
-}
+export const PICK_ZOOM = 17;
 
 /** The pin stands still in the middle and the map moves under it: this works with a finger, a mouse and arrow keys. */
 export function PickPanel({ map, area, onCancel, onConfirm }: Props) {
   const { messages } = usePreferences();
   const text = messages.map;
-  const [place, setPlace] = useState(() => centerOf(map));
+  const [place, setPlace] = useState(() => toPlace(map.getCenter()));
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const follow = () => setPlace(centerOf(map));
+    const follow = () => setPlace(toPlace(map.getCenter()));
     // From far away the edge of the area could not get under the pin, because the map does not move that far.
     const closer = () => Math.max(map.getZoom(), PICK_ZOOM);
     const moveHere = ({ latlng }: L.LeafletMouseEvent) => map.setView(latlng, closer());

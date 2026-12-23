@@ -83,19 +83,3 @@ export function useMarkers(
     };
   }, [map, points, onSelect]);
 }
-
-/** A ring around the chosen point. */
-export function useHighlight(map: L.Map | null, position: Position | null): void {
-  const { latitude, longitude } = position ?? {};
-  useEffect(() => {
-    if (!map || latitude === undefined || longitude === undefined) return;
-    const ring = L.circleMarker([latitude, longitude], {
-      radius: 24,
-      className: styles.ring,
-      interactive: false,
-    }).addTo(map);
-    return () => {
-      ring.remove();
-    };
-  }, [map, latitude, longitude]);
-}

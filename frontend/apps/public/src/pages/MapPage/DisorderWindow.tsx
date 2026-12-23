@@ -2,21 +2,25 @@ import { categoryOf } from '@shared/reportNames';
 import { publicPhotoUrl, type Disorder } from '@/api/mapData';
 import { StatusBadge } from '@/components/StatusBadge';
 import { usePreferences } from '@/i18n/Preferences';
-import { CardFrame } from './CardFrame';
+import { PlaceWindow, type WindowProps } from './PlaceWindow';
 import styles from './MapPage.module.css';
 
-export function DisorderCard({ disorder, onClose }: { disorder: Disorder; onClose: () => void }) {
+const SIGN_RADIUS = 18;
+
+export function DisorderWindow({ disorder, ...props }: WindowProps & { disorder: Disorder }) {
   const { locale, messages, formatDate } = usePreferences();
   const text = messages.map;
   const category = categoryOf('disorder', disorder.category);
   return (
-    <CardFrame
+    <PlaceWindow
+      {...props}
+      place={disorder}
+      lift={SIGN_RADIUS}
       title={
         <>
           <span aria-hidden="true">{category.icon}</span> {category[locale]}
         </>
       }
-      onClose={onClose}
     >
       <p className={styles.small}>
         <StatusBadge status={disorder.status} /> {text.reportedOn(formatDate(disorder.submittedAt))}
@@ -39,6 +43,6 @@ export function DisorderCard({ disorder, onClose }: { disorder: Disorder; onClos
           ))}
         </ul>
       )}
-    </CardFrame>
+    </PlaceWindow>
   );
 }

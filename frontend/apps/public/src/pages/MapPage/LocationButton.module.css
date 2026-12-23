@@ -9,7 +9,7 @@
   max-width: calc(100% - 1.5rem);
 }
 
-.location button {
+.location > button {
   display: flex;
   align-items: center;
   gap: 0.375rem;
@@ -25,12 +25,12 @@
   cursor: pointer;
 }
 
-.location button:disabled {
+.location > button:disabled {
   color: var(--color-muted);
   cursor: progress;
 }
 
-.location button:focus-visible {
+.location > button:focus-visible {
   outline: 3px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -43,7 +43,7 @@
   stroke-linecap: round;
 }
 
-.location p {
+.location > p {
   max-width: 18rem;
   margin: 0;
   padding: 0.5rem 0.75rem;
@@ -53,8 +53,15 @@
   font-size: 0.875rem;
 }
 
-.location p:empty {
+.location > p:empty {
   display: none;
+}
+
+.halo {
+  fill: #1a73e8;
+  fill-opacity: 0.22;
+  stroke: #1a73e8;
+  stroke-width: 1;
 }
 
 .device {
@@ -62,4 +69,27 @@
   fill-opacity: 1;
   stroke: #fff;
   stroke-width: 3;
+}
+
+.dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 35%);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.dialog h2,
+.dialog p {
+  margin: 0 0 0.75rem;
+}
+
+.dialog h2 {
+  font-size: 1.1875rem;
 }

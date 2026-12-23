@@ -37,7 +37,11 @@ function setPermission(state: PermissionState | 'missing' | 'rejects') {
 function Harness({ onState }: { onState: (state: GeolocationState & { requestPosition: () => void }) => void }) {
   const state = useGeolocation();
   useEffect(() => onState(state), [onState, state]);
-  return <output aria-label="Geolocation status">{state.status}</output>;
+  return (
+    <output aria-label="Geolocation status" data-undecided={state.undecided}>
+      {state.status}
+    </output>
+  );
 }
 
 function position(latitude = 48.7, longitude = 21.25): GeolocationPosition {
@@ -78,9 +82,14 @@ afterEach(() => {
 });
 
 describe('useGeolocation', () => {
-  it.each(['prompt', 'denied', 'missing', 'rejects'] as const)(
-    'does not ask on entry when location is not already allowed (%s) and asks when the visitor taps',
-    async (permission) => {
+  it.each([
+    ['prompt', true],
+    ['denied', false],
+    ['missing', true],
+    ['rejects', true],
+  ] as const)(
+    'does not ask on entry when location is not already allowed (%s), says whether it may, and asks after a tap',
+    async (permission, undecided) => {
       setPermission(permission);
       let success: SuccessCallback | undefined;
       let ask: (() => void) | undefined;
@@ -99,15 +108,18 @@ describe('useGeolocation', () => {
       await act(async () => {
         vi.runOnlyPendingTimers();
       });
-      expect(screen.getByLabelText('Geolocation status').textContent).toBe('idle');
+      const output = screen.getByLabelText('Geolocation status');
+      expect(output.textContent).toBe('idle');
+      expect(output.dataset.undecided).toBe(String(undecided));
       expect(getCurrentPosition).not.toHaveBeenCalled();
 
       await act(async () => {
         ask?.();
       });
       expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+      expect(output.dataset.undecided).toBe('false');
       await act(async () => success?.(position()));
-      expect(screen.getByLabelText('Geolocation status').textContent).toBe('available');
+      expect(output.textContent).toBe('available');
     },
   );
 

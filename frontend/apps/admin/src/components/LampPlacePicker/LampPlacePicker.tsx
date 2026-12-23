@@ -3,14 +3,13 @@ import type L from 'leaflet';
 import { useOutletContext } from 'react-router-dom';
 import { isNearArea, type Position } from '@shared/map/area';
 import { BaseMap } from '@shared/map/BaseMap';
-import { useHighlight, useMarkers } from '@shared/map/useMarkers';
+import { usePin } from '@shared/map/usePin';
 import type { AdminTheme } from '@admin/hooks/useAdminTheme';
 import { useArea } from '@admin/hooks/useArea';
 import shared from '@admin/styles/adminShared.module.css';
 import styles from './LampPlacePicker.module.css';
 
 const LABELS = { zoomIn: 'Priblížiť', zoomOut: 'Oddialiť' };
-const nothing = () => undefined;
 /** The server decides in the end (backend/src/domain/lampRules.ts). */
 const MAX_METRES_OUTSIDE = 100;
 
@@ -24,12 +23,7 @@ export function LampPlacePicker({ place, onPick }: { place: Position | null; onP
     () => (latitude === undefined || longitude === undefined ? null : { latitude, longitude }),
     [latitude, longitude],
   );
-  const points = useMemo(
-    () => (shown ? [{ id: 0, ...shown, look: 'lamp' as const, label: 'Poloha svetelného bodu' }] : []),
-    [shown],
-  );
-  useMarkers(map, points, nothing);
-  useHighlight(map, shown);
+  usePin(map, shown);
   useEffect(() => {
     if (!map) return;
     const pick = ({ latlng }: L.LeafletMouseEvent) =>

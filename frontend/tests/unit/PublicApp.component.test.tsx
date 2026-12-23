@@ -1,77 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { AREA } from './support/area';
-import './support/leafletInJsdom';
-import App from '@/App';
-
-const LAMP = { id: 3, number: 'L-3', latitude: 48.705, longitude: 21.205, reportedAt: null };
-const REPORTED = { ...LAMP, id: 4, number: 'L-4', latitude: 48.7, reportedAt: '2026-10-20T10:00:00.000Z' };
-const DISORDER = {
-  id: '5b1f8a52-0000-4000-8000-000000000001',
-  category: 'dump',
-  status: 'new',
-  latitude: 48.71,
-  longitude: 21.2,
-  submittedAt: '2026-10-20T10:00:00.000Z',
-  closedAt: null,
-  publicNote: null,
-  description: null,
-  photos: [],
-};
-const MINE = {
-  ...DISORDER,
-  number: 12,
-  kind: 'disorder',
-  inventoryNumber: null,
-  description: 'Pohovka',
-  name: null,
-  phone: '+421905123456',
-  email: 'jana@example.test',
-  personalDataRemovedAt: null,
-  photos: [],
-  history: [{ at: '2026-10-20T10:00:00.000Z', status: 'new' }],
-};
-const SITE = { area: AREA, retention: { days: 730, limitDays: 730 } };
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-/** The answers of the server, by the start of the path. */
-let answers: Record<string, () => Response>;
-const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
-  const path = String(input).replace(/^.*\/api/, '');
-  const key = Object.keys(answers).find((start) => `${init?.method ?? 'GET'} ${path}`.startsWith(start));
-  if (!key) throw new TypeError(`No answer for ${path}`);
-  return answers[key]();
-});
-const callsTo = (path: string) => fetchMock.mock.calls.filter(([url]) => String(url).includes(path));
-
-const open = (address: string) =>
-  render(
-    <MemoryRouter initialEntries={[address]}>
-      <App />
-    </MemoryRouter>,
-  );
-
-beforeEach(() => {
-  answers = {
-    'GET /site': () => json({ success: true, data: SITE }),
-    'GET /lamps': () => json({ success: true, data: [LAMP, REPORTED] }),
-    'GET /disorders': () => json({ success: true, data: [DISORDER] }),
-    'POST /reports': () => json({ success: true, data: { number: 12, duplicate: false } }, 201),
-    'GET /my-report': () => json({ success: true, data: MINE }),
-    'DELETE /my-report/personal-data': () => json({ success: true, data: null }),
-  };
-  vi.stubGlobal('fetch', fetchMock);
-  sessionStorage.clear();
-  localStorage.clear();
-});
-afterEach(() => {
-  cleanup();
-  fetchMock.mockClear();
-});
+import { answers, callsTo, json, MINE, open, SITE } from './support/publicApp';
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('radio', { name: /Skládka alebo odpad/ }));
@@ -80,35 +11,6 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
 }
 const send = () => screen.getByRole('button', { name: 'Odoslať hlásenie' });
-
-describe('the map', () => {
-  it('leads from a lamp to its form and warns that it is already reported', async () => {
-    const user = userEvent.setup();
-    open('/map');
-    await user.click(await screen.findByRole('button', { name: /^Lampa L-4, už nahlásená/ }));
-    expect(screen.getByText(/^Porucha tejto lampy je nahlásená od/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Nahlásiť poruchu' }).getAttribute('href')).toBe('/report?lamp=4');
-  });
-
-  it('shows disorders of the chosen period only', async () => {
-    const user = userEvent.setup();
-    open('/map?layer=disorder');
-    expect(await screen.findByText('1 hlásenie')).toBeTruthy();
-    expect(callsTo('/disorders')[0][0]).toMatch(/period=month$/);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Obdobie' }), 'half-year');
-    await waitFor(() => expect(callsTo('/disorders').at(-1)?.[0]).toMatch(/period=half-year$/));
-  });
-
-  it('says that the data did not arrive and tries again', async () => {
-    const user = userEvent.setup();
-    answers['GET /lamps'] = () => json({ message: 'down' }, 503);
-    open('/map');
-    expect((await screen.findByRole('alert')).textContent).toContain('Údaje sa nepodarilo načítať.');
-    answers['GET /lamps'] = () => json({ success: true, data: [LAMP] });
-    await user.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
-    expect(await screen.findByRole('button', { name: 'Lampa L-3' })).toBeTruthy();
-  });
-});
 
 describe('the form', () => {
   it('refuses a place outside Myslava and a lamp that does not exist', async () => {

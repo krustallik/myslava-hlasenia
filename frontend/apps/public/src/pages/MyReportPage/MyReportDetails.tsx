@@ -75,18 +75,7 @@ export function MyReportDetails({ token, report, area }: Props) {
         {report.description && <p className={styles.text}>{report.description}</p>}
         {area && (
           <div className={ui.preview}>
-            <PlacePreview
-              area={area}
-              theme={theme}
-              point={{
-                id: 0,
-                latitude,
-                longitude,
-                look: kind === 'lamp' ? 'lamp' : status,
-                icon: kind === 'lamp' ? undefined : category.icon,
-                label: text.place,
-              }}
-            />
+            <PlacePreview area={area} theme={theme} place={{ latitude, longitude }} />
           </div>
         )}
         {report.photos.length > 0 && (

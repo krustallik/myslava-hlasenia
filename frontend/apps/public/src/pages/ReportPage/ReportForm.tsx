@@ -111,16 +111,15 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
   };
 
   const say = (field: Field) => (errors[field] ? text.errors[errors[field]] : undefined);
-  const label = lamp ? messages.map.lampNumber(lamp.number) : messages.mine.place;
   return (
     <form ref={form} className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
       <p className={styles.danger}>{text.danger}</p>
       <section className={ui.card} aria-label={messages.mine.place}>
         <div className={ui.preview}>
-          <PlacePreview area={area} theme={theme} point={{ id: 0, latitude, longitude, look: 'lamp', label }} />
+          <PlacePreview area={area} theme={theme} place={{ latitude, longitude }} />
         </div>
         <div className={styles.place}>
-          {lamp && <strong>{label}</strong>}
+          {lamp && <strong>{messages.map.lampNumber(lamp.number)}</strong>}
           <Link to={choosePlace}>{text.changePlace}</Link>
         </div>
         {lamp?.reportedAt && <p className={ui.muted}>{messages.map.alreadyReported(formatDate(lamp.reportedAt))}</p>}

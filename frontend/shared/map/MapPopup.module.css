@@ -1,0 +1,43 @@
+.content {
+  display: grid;
+  width: 17.5rem;
+  max-width: 100%;
+  gap: 0.75rem;
+}
+
+.content h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.close {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.625rem -0.75rem -0.5rem 0;
+  background: none;
+  border: 0;
+  border-radius: 0.5rem;
+  font-size: 1.625rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-hover-bg);
+}
+
+.close:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -2px;
+}
