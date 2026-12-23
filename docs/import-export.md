@@ -23,8 +23,7 @@ file can take all the memory of the server.
 | A row is | When |
 |---|---|
 | refused | number missing, over 200 characters, starting with `=` `+` `-` `@`, or shortened by Excel to `1,23E+11`; coordinates missing, unreadable, `0, 0`, swapped or out of range; another number of columns than the header |
-| skipped | the number is the placeholder `ID` from that export |
-| accepted with a warning | the lamp is outside Myslava |
+| skipped | the number is the placeholder `ID` from that export; the lamp stands more than 100 m behind the border of Myslava, so a list of the whole city can be imported |
 
 ## Preview
 

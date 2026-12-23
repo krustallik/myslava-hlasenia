@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { area, isInArea } from '../../src/domain/area.js';
+import { area, isInArea, isNearArea } from '../../src/domain/area.js';
+import { behindTheBorder, DEGREE } from '../support/area.js';
 
 describe('the area of Myslava', () => {
   it.each([
@@ -42,7 +43,21 @@ describe('the area of Myslava', () => {
 
   it('decides fast enough for a list of the whole city', () => {
     const started = performance.now();
-    for (let i = 0; i < 50_000; i += 1) isInArea({ latitude: 48.7 + (i % 100) / 5000, longitude: 21.19 });
+    // Every place is behind the border, but not far from it.
+    for (let i = 0; i < 50_000; i += 1) isNearArea({ latitude: 48.7 + (i % 100) / 50_000, longitude: 21.1785 }, 100);
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it.each([1, 20, 90, 110, 5000])('knows that a place is %d metres behind the border', (metres) => {
+    const [west, latitude] = area.boundary.reduce((outermost, point) => (point[0] < outermost[0] ? point : outermost));
+    const longitude = west - metres / (DEGREE * Math.cos((latitude * Math.PI) / 180));
+    for (const place of [behindTheBorder(metres), { latitude, longitude }]) {
+      expect([0.95, 1.05].map((share) => isNearArea(place, metres * share))).toEqual([false, true]);
+    }
+  });
+
+  it('takes a place inside for near, and one without a number for far', () => {
+    expect(isNearArea({ latitude: 48.7125, longitude: 21.1985 }, 0)).toBe(true);
+    expect(isNearArea({ latitude: NaN, longitude: 21.1985 }, 100)).toBe(false);
   });
 });

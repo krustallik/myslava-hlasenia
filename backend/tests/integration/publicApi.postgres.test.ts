@@ -2,12 +2,15 @@ import { request } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { baseUrl, cleanUpAfterEachTest, jsonOf, seedLamp, startApi } from '../support/apiServer.js';
+import { behindTheBorder } from '../support/area.js';
 import { INSIDE, newToken, OUTSIDE, phonePhoto, reportFields, reportForm } from '../support/reportForm.js';
 import { databaseTestsEnabled } from '../support/testDatabase.js';
 
 cleanUpAfterEachTest();
 
 type Fields = Parameters<typeof reportForm>[0];
+
+const JUST_OUTSIDE = behindTheBorder(10);
 
 const send = (fields: Fields = {}, photos: readonly Buffer[] = []) =>
   fetch(`${baseUrl}/api/reports`, { method: 'POST', body: reportForm(fields, photos) });
@@ -101,6 +104,13 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
 
   it.each<[string, Fields, number, object]>([
     ['a place outside Myslava', { latitude: '48.7208', longitude: '21.2577' }, 422, { code: 'REPORT_OUTSIDE_AREA' }],
+    // A lamp may stand there, a disorder is not the matter of Myslava.
+    [
+      'a place just behind the border',
+      { latitude: String(JUST_OUTSIDE.latitude), longitude: String(JUST_OUTSIDE.longitude) },
+      422,
+      { code: 'REPORT_OUTSIDE_AREA' },
+    ],
     [
       'a lamp that is gone',
       { kind: 'lamp', category: 'not_lit', lightPointId: '999999' },

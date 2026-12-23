@@ -162,8 +162,12 @@ describe('AdminStreetLightFormPage', () => {
     fireEvent.click(map.querySelector('.leaflet-container')!, { clientX: 400, clientY: 300 });
     const latitude = screen.getByLabelText('Zemepisná šírka *') as HTMLInputElement;
     await waitFor(() => expect(Number(latitude.value)).toBeCloseTo(48.705, 2));
-    expect(screen.queryByText('Toto miesto je mimo Myslavy.')).toBeNull();
-    fireEvent.change(latitude, { target: { value: '48.9' } });
+    // The border is at 48.72: a lamp may stand up to 100 metres behind it.
+    for (const near of [latitude.value, '48.7205']) {
+      fireEvent.change(latitude, { target: { value: near } });
+      expect(screen.queryByText('Toto miesto je mimo Myslavy.')).toBeNull();
+    }
+    fireEvent.change(latitude, { target: { value: '48.722' } });
     expect(await screen.findByText('Toto miesto je mimo Myslavy.')).toBeTruthy();
   });
 });

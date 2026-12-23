@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readImportSource } from '../../src/services/importSource/readImportSource.js';
 import { ImportColumnsError } from '../../src/services/importSource/readResult.js';
+import { behindTheBorder } from '../support/area.js';
 import { parseImportSource } from '../support/streetLightsImport.js';
 
 const csv = (text: string) => Buffer.from(text, 'utf8');
@@ -278,6 +279,13 @@ describe('row problems', () => {
       message: 'Poloha je mimo územia Košice-Myslava',
     });
     expect(inside.payload).not.toBeNull();
+  });
+
+  it('takes a lamp that stands a little behind the border, as the lighting of a road does', () => {
+    const lines = [90, 110].map(behindTheBorder).map(({ latitude, longitude }, i) => `${i};${latitude};${longitude}`);
+    const [near, far] = rowsFor(...lines);
+    expect(near.payload).toEqual({ inventory_number: '0', ...behindTheBorder(90) });
+    expect(far).toMatchObject({ payload: null, skip: true, errorCode: 'outside_area' });
   });
 
   it('marks placeholder "ID" rows as skipped, not failed', () => {

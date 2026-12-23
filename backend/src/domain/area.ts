@@ -40,3 +40,30 @@ export function isInArea({ latitude, longitude }: Position): boolean {
   }
   return inside;
 }
+
+const METRES_PER_DEGREE = 111_200;
+
+/** Is the place inside, or at most so many metres behind the border? */
+export function isNearArea(position: Position, metres: number): boolean {
+  if (isInArea(position)) return true;
+  const metresPerLongitude = METRES_PER_DEGREE * Math.cos((position.latitude * Math.PI) / 180);
+  const { west, south, east, north } = area.bounds;
+  // Most lamps of a list of the whole city are far away: the long border does not have to be walked for them.
+  const away = Math.max(
+    (west - position.longitude) * metresPerLongitude,
+    (position.longitude - east) * metresPerLongitude,
+    (south - position.latitude) * METRES_PER_DEGREE,
+    (position.latitude - north) * METRES_PER_DEGREE,
+  );
+  if (!(away <= metres)) return false;
+  for (let i = 1; i < ring.length; i += 1) {
+    // One side of the border in metres, seen from the place, and the point of it that is the nearest.
+    const x = (longitudes[i - 1] - position.longitude) * metresPerLongitude;
+    const y = (latitudes[i - 1] - position.latitude) * METRES_PER_DEGREE;
+    const dx = (longitudes[i] - longitudes[i - 1]) * metresPerLongitude;
+    const dy = (latitudes[i] - latitudes[i - 1]) * METRES_PER_DEGREE;
+    const share = Math.min(1, Math.max(0, -(x * dx + y * dy) / (dx * dx + dy * dy || 1)));
+    if ((x + share * dx) ** 2 + (y + share * dy) ** 2 <= metres ** 2) return true;
+  }
+  return false;
+}
