@@ -57,13 +57,16 @@ done
 
 echo "Search engines get full addresses of the public pages and stay out of the admin."
 page() { compose exec -T web curl -s -i -H "Host: $1" "http://$name-web:8080$2"; }
-page "$PUBLIC_HOST" /map | grep -q "rel=\"canonical\" href=\"https://$PUBLIC_HOST/\""
-for path in /map /info; do page "$PUBLIC_HOST" /sitemap.xml | grep -q "<loc>https://$PUBLIC_HOST$path</loc>"; done
-page "$PUBLIC_HOST" /robots.txt | grep -q "Sitemap: https://$PUBLIC_HOST/sitemap.xml"
-if page "$PUBLIC_HOST" / | grep -qi '^X-Robots-Tag'; then exit 1; fi
-page "$PUBLIC_HOST" '/report?lamp=1' | grep -qi '^X-Robots-Tag: noindex'
-page "$PUBLIC_HOST" /moje | grep -qi '^X-Robots-Tag: noindex'
-page "$ADMIN_HOST" /login | grep -qi '^X-Robots-Tag: noindex'
+# Reads the whole answer first. A grep in the pipe would leave at the first match and break it: the test would then
+# fail at random, or not notice a text that must not be there.
+page_has() { local answer; answer="$(page "$1" "$2")"; grep -qi -- "$3" <<< "$answer"; }
+page_has "$PUBLIC_HOST" /map "rel=\"canonical\" href=\"https://$PUBLIC_HOST/\""
+for path in /map /info; do page_has "$PUBLIC_HOST" /sitemap.xml "<loc>https://$PUBLIC_HOST$path</loc>"; done
+page_has "$PUBLIC_HOST" /robots.txt "Sitemap: https://$PUBLIC_HOST/sitemap.xml"
+if page_has "$PUBLIC_HOST" / '^X-Robots-Tag'; then exit 1; fi
+page_has "$PUBLIC_HOST" '/report?lamp=1' '^X-Robots-Tag: noindex'
+page_has "$PUBLIC_HOST" /moje '^X-Robots-Tag: noindex'
+page_has "$ADMIN_HOST" /login '^X-Robots-Tag: noindex'
 
 echo "The page and the lists are compressed."
 for path in /map /api/site; do
@@ -89,9 +92,11 @@ my_report() { # <number> <path> [curl options]
 consent="$(sed -nE "s/.*CONSENT_VERSION = '([^']+)'.*/\1/p" frontend/apps/public/src/config/office.ts)"
 send_report 1
 send_report 2
-my_report 1 "" | grep -q smoke@example.test
-page "$PUBLIC_HOST" '/api/disorders?period=month' | grep -q '"category":"dump"'
-if page "$PUBLIC_HOST" '/api/disorders?period=month' | grep -q -e 'Smoke 1' -e smoke@example.test; then exit 1; fi
+grep -q smoke@example.test <<< "$(my_report 1 "")"
+page_has "$PUBLIC_HOST" '/api/disorders?period=month' '"category":"dump"'
+for private in 'Smoke 1' smoke@example.test; do
+  if page_has "$PUBLIC_HOST" '/api/disorders?period=month' "$private"; then exit 1; fi
+done
 
 echo "A deleted lamp comes back from the copy made before an update, erased personal data does not."
 backups "touch -d '2 years ago' daily-old.dump lamps-2020-01-01-000000.csv"
