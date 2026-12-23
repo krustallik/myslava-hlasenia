@@ -10,6 +10,13 @@ import { saveMailerState, type MailerState } from './mailerState.js';
 const MAX_ATTEMPTS = 12;
 const SIGN_OF_LIFE_MS = 60_000;
 
+/** After a longer outage "we have received your report" would only confuse people. */
+const forgetLate = () =>
+  pool.query(
+    `UPDATE report_emails SET failed_at = NOW(), error = 'LATE'
+      WHERE sent_at IS NULL AND failed_at IS NULL AND created_at < NOW() - INTERVAL '7 days'`,
+  );
+
 interface WaitingEmail extends Omit<EmailFacts, 'link'> {
   id: string;
   attempts: number;
@@ -114,16 +121,20 @@ export function createMailer(mail: MailConfig) {
   }
 
   return {
-    /** Sends everything whose time has come. False: the mailbox does not work, so everything waits for the next call. */
-    async work(): Promise<boolean> {
+    /**
+     * Sends everything whose time has come. The answer is null, or the code of the trouble with the mailbox:
+     * then everything waits for the next call.
+     */
+    async work(): Promise<string | null> {
       try {
         if (!state.works) await transport.verify();
+        await forgetLate();
         while (await sendNext());
         await save({ ...state, works: true, error: null });
       } catch (error) {
         await save({ ...state, works: false, error: codeOf(error as SmtpError) });
       }
-      return state.works;
+      return state.error;
     },
     /** For the person who sets the mailbox up. */
     async sendTest(address: string): Promise<void> {

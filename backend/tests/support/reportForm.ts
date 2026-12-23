@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
+import { CONSENT_VERSIONS } from '../../src/domain/reportRules.js';
 
 /** In the middle of Myslava, and a place in the centre of Košice. */
 export const INSIDE = { latitude: 48.7125, longitude: 21.1985 };
@@ -18,7 +19,7 @@ export function reportFields(fields: Record<string, string | undefined> = {}): R
     name: 'Skúšobný Obyvateľ',
     phone: '0905 123 456',
     email: 'obyvatel@example.test',
-    consentVersion: '2026-12-23',
+    consentVersion: CONSENT_VERSIONS[0],
     locale: 'sk',
     attemptId: randomUUID(),
     ...fields,

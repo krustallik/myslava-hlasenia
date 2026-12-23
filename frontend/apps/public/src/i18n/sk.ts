@@ -128,6 +128,8 @@ export const sk = {
     title: (number: number) => `Hlásenie č. ${number}`,
     thanks: 'Ďakujeme, hlásenie sme prijali.',
     duplicate: 'Hlásenie prišlo už pri predošlom pokuse, zmeny urobené po ňom v ňom nie sú.',
+    linkEmailed: (email: string) =>
+      `Na adresu ${email} sme vám poslali odkaz, cez ktorý môžete sledovať, ako hlásenie pokračuje. Keď ho uzavrieme, napíšeme vám znova. Ak správu nevidíte, pozrite sa aj do nevyžiadanej pošty (spam).`,
     linkTitle: 'Uložte si odkaz na túto stránku',
     linkHint:
       'Iba cez tento odkaz uvidíte, ako hlásenie pokračuje, a môžete vymazať svoje údaje. Nikomu ho neposielajte.',
@@ -167,11 +169,11 @@ export const sk = {
       ['Kto za ne zodpovedá', 'Prevádzkovateľom je Mestská časť Košice-Myslava. Kontakt je na začiatku tejto stránky.'],
       [
         'Čo a prečo zbierame',
-        'Telefón, e-mail, meno (ak ho uvediete), opis, fotografie a miesto. Potrebujeme ich iba na vybavenie hlásenia. Právnym základom je váš súhlas podľa čl. 6 ods. 1 písm. a) GDPR. Súhlas je dobrovoľný, bez neho však hlásenie cez túto stránku neprijmeme.',
+        'Telefón, e-mail, meno (ak ho uvediete), opis, fotografie a miesto. Potrebujeme ich iba na vybavenie hlásenia: na e-mail vám príde potvrdenie s odkazom na hlásenie a správa, keď ho uzavrieme. Právnym základom je váš súhlas podľa čl. 6 ods. 1 písm. a) GDPR. Súhlas je dobrovoľný, bez neho však hlásenie cez túto stránku neprijmeme.',
       ],
       [
         'Kto ich uvidí',
-        'Zamestnanci miestneho úradu, ktorí hlásenia vybavujú, a správca servera. Nikomu inému ich neposielame a nerozhodujeme podľa nich automaticky.',
+        'Zamestnanci miestneho úradu, ktorí hlásenia vybavujú, a správca servera. Správy pre vás doručuje poskytovateľ e-mailovej schránky, z ktorej odchádzajú. Nikomu inému údaje neposielame a nerozhodujeme podľa nich automaticky.',
       ],
       [
         'Čo je verejné',
@@ -187,7 +189,7 @@ export const sk = {
       ],
       [
         'Technické údaje',
-        'Stránka nepoužíva cookies na sledovanie. V prehliadači si pamätá jazyk, vzhľad a rozpísané hlásenie, kým kartu nezavriete. Obrázok mapy sa načítava zo serverov OpenStreetMap, ktoré pritom vidia vašu IP adresu. Náš server si IP adresu krátko pamätá na ochranu pred zneužitím.',
+        'Stránka nepoužíva cookies na sledovanie; počítame iba, koľkokrát za deň ju niekto otvoril, nie kto. V prehliadači si pamätá jazyk, vzhľad a rozpísané hlásenie, kým kartu nezavriete. Ak povolíte polohu, na mape ju ukáže iba váš prehliadač, nám ju neposiela. Obrázok mapy sa načítava zo serverov OpenStreetMap, ktoré pritom vidia vašu IP adresu. Náš server si IP adresu krátko pamätá na ochranu pred zneužitím.',
       ],
     ],
   },

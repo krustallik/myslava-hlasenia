@@ -21,3 +21,5 @@ function createPool(settings: {
 }
 
 export const pool = createPool(config.db);
+// When the database restarts, connections nobody is using break. The next query opens a new one.
+pool.on('error', (error) => console.error('A database connection was lost:', error.message));

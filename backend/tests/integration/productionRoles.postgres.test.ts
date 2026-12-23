@@ -587,7 +587,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         from: 'hlasenia@example.test',
         site: 'https://hlasenia.example.test',
       });
-      expect(await mailer.work()).toBe(true);
+      expect(await mailer.work()).toBeNull();
       const { number } = await submitting.submitReport(
         readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) })),
         [await phonePhoto(200, 100)],
@@ -599,7 +599,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         actor,
       );
       await changes.publishPhoto(number, report.photos[0].id, true, actor);
-      expect(await mailer.work()).toBe(true);
+      expect(await mailer.work()).toBeNull();
       expect(smtp.letters.map(({ source }) => source.includes('Opravené'))).toEqual([true]);
       await pool.query("UPDATE reports SET closed_at = NOW() - INTERVAL '31 days' WHERE id = $1", [number]);
       expect(await personalData.applyRetention(30)).toBe(1);

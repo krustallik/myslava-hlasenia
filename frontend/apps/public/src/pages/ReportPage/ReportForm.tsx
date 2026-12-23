@@ -100,13 +100,12 @@ export function ReportForm({ kind, area, position, lamp, choosePlace }: Props) {
           consentVersion: CONSENT_VERSION,
           locale,
           attemptId: draft.attemptId,
-          trackingToken: draft.trackingToken,
         },
         photos: photos.photos.map(({ file }) => file),
       });
       sent.current = true;
       forgetDraft();
-      await navigate(`/moje#${draft.trackingToken}`, { replace: true, state: { receipt } });
+      await navigate(`/moje#${receipt.token}`, { replace: true, state: { receipt } });
     } catch (error) {
       setSending(false);
       const { error: name, field } = explainRefusal(

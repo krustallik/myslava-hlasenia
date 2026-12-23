@@ -19,7 +19,7 @@ map "${ACCESS_KEY}|$cookie_access|$uri" $closed {
   default 1;
   "~^\|" 0;
   "~^([^|]+)\|\1\|" 0;
-  "~^([^|]+)\|[^|]*\|/vstup/\1$" 0;
+  "~^([^|]+)\|[^|]*\|/vstup/\1(/moje)?$" 0;
 }
 
 # Search engines have nothing to look for in the admin and in a half-filled form.

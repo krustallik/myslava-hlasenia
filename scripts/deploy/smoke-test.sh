@@ -9,9 +9,10 @@ env_file="$work/.env"
 compose() { docker compose --env-file "$env_file" -f docker-compose.production.yml "$@"; }
 cleanup() {
   status=$?
-  if [[ $status -ne 0 ]]; then compose logs --tail 60 || true; fi
+  if [[ $status -ne 0 ]]; then compose --profile mail logs --tail 60 || true; fi
+  docker rm -f "$name-mail" >/dev/null 2>&1 || true
   compose run --rm -T --entrypoint sh backup -c 'rm -f /backups/*' >/dev/null 2>&1 || true
-  compose --profile tools down -v >/dev/null 2>&1 || true
+  compose --profile tools --profile mail down -v >/dev/null 2>&1 || true
   docker network rm "$name-proxy" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -79,30 +80,60 @@ sql "INSERT INTO light_points (inventory_number, geom) VALUES ('SMOKE-1', ST_Set
 backups() { compose run --rm -T --entrypoint sh backup -c "cd /backups && $1"; }
 
 echo "A resident sends a report through both servers and follows it with a secret link."
-token() { printf '%s%042d' "$1" 0; }
-send_report() { # <number>
-  compose exec -T web curl -sf -H "Host: $PUBLIC_HOST" "http://$name-web:8080/api/reports" \
+send_report() { # <number>; prints the secret of the link
+  compose exec -T web curl -sf -H "Host: $PUBLIC_HOST" -H "Cookie: ${cookie:-}" "http://$name-web:8080/api/reports" \
     -F kind=disorder -F category=dump -F latitude=48.71 -F longitude=21.2 -F "description=Smoke $1" \
     -F phone=+421900000000 -F email=smoke@example.test -F "consentVersion=$consent" -F locale=sk \
-    -F "attemptId=00000000-0000-4000-8000-00000000000$1" -F "trackingToken=$(token "$1")" >/dev/null
+    -F "attemptId=00000000-0000-4000-8000-00000000000$1" | sed -nE 's/.*"token":"([^"]{43})".*/\1/p'
 }
-my_report() { # <number> <path> [curl options]
-  compose exec -T web curl -s -H "Host: $PUBLIC_HOST" -H "X-Report-Token: $(token "$1")" "${@:3}" "http://$name-web:8080/api/my-report$2"
+my_report() { # <secret> <path> [curl options]
+  compose exec -T web curl -s -H "Host: $PUBLIC_HOST" -H "X-Report-Token: $1" "${@:3}" "http://$name-web:8080/api/my-report$2"
 }
 consent="$(sed -nE "s/.*CONSENT_VERSION = '([^']+)'.*/\1/p" frontend/apps/public/src/config/office.ts)"
-send_report 1
-send_report 2
-grep -q smoke@example.test <<< "$(my_report 1 "")"
+first="$(send_report 1)"
+send_report 2 >/dev/null
+answer="$(my_report "$first" "")"
+grep -q smoke@example.test <<< "$answer"
+grep -q '"linkEmailed":false' <<< "$answer"
 page_has "$PUBLIC_HOST" '/api/disorders?period=month' '"category":"dump"'
 for private in 'Smoke 1' smoke@example.test; do
   if page_has "$PUBLIC_HOST" '/api/disorders?period=month' "$private"; then exit 1; fi
 done
 
+echo "A mailbox is taken only after a trial letter; then a process that visitors cannot reach sends the letters."
+mailbox=reports@mail.smoke.test
+password="it's \$HOME #1 \"x\" \\ y"
+mkdir "$work/mail"
+cp scripts/deploy/smoke-mail-server.mjs "$work/mail/server.mjs"
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=mail.smoke.test \
+  -addext subjectAltName=DNS:mail.smoke.test -keyout "$work/mail/key.pem" -out "$work/mail/cert.pem" 2>/dev/null
+sed -i "s|^SMTP_CA_FILE=.*|SMTP_CA_FILE=$work/mail/cert.pem|" "$env_file"
+compose --profile mail up --no-start --no-deps mailer # makes the network the mail server joins
+MSYS_NO_PATHCONV=1 docker run -d --name "$name-mail" --user root --network "${name}_outside" --network-alias mail.smoke.test \
+  -e MAILBOX="$mailbox" -e MAILBOX_PASSWORD="$password" -v "$work/mail:/mail:ro" --no-healthcheck \
+  "$name-backend" node /mail/server.mjs >/dev/null
+set_mailbox() { # <password>
+  printf '%s\n' mail.smoke.test '' "$mailbox" "$1" '' reader@example.test | ENV_FILE="$env_file" scripts/deploy/mail.sh on
+}
+settings="$(cat "$env_file")"
+if set_mailbox wrong; then exit 1; fi
+[[ "$(cat "$env_file")" == "$settings" ]]
+set_mailbox "$password"
+letters() { docker logs "$name-mail" 2>&1; }
+arrived() { for _ in {1..30}; do if grep -q -- "$1" <<< "$(letters)"; then return; fi; sleep 1; done; return 1; }
+arrived 'To: reader@example.test'
+reaches_mail() {
+  compose --profile mail exec -T "$1" node -e "const s=require('node:net').connect(465,'mail.smoke.test');
+    s.on('connect',()=>process.exit(0)).on('error',()=>process.exit(1)).setTimeout(3000,()=>process.exit(1))"
+}
+reaches_mail mailer
+if reaches_mail backend; then exit 1; fi
+
 echo "A deleted lamp comes back from the copy made before an update, erased personal data does not."
 backups "touch -d '2 years ago' daily-old.dump lamps-2020-01-01-000000.csv"
 copy="$(scripts/deploy/release.sh "$env_file" | sed -n 's/^Copy of the database: //p')"
 sql "DELETE FROM light_points"
-my_report 1 /personal-data -X DELETE >/dev/null
+my_report "$first" /personal-data -X DELETE >/dev/null
 ENV_FILE="$env_file" scripts/deploy/restore.sh "$copy" < /dev/null
 [[ "$(sql "SELECT string_agg(inventory_number, ',') FROM light_points")" == SMOKE-1 ]]
 [[ "$(sql "SELECT string_agg(coalesce(contact_email, '-') || coalesce(description, '-'), ' ' ORDER BY id) FROM reports")" \
@@ -133,6 +164,21 @@ for host in "$PUBLIC_HOST" "$ADMIN_HOST"; do
   expect 302 "$host" "/vstup/$key"
   cookie="access=$key" expect 200 "$host" /
 done
+# The restored copy is from before the first letter: the sender has to say again that the mailbox works.
+for _ in {1..30}; do
+  [[ -z "$(sql "SELECT 1 FROM app_settings WHERE key = 'mailer' AND value->>'works' = 'true'")" ]] || break
+  sleep 1
+done
+third="$(cookie="access=$key" send_report 3)"
+arrived "https://$PUBLIC_HOST/vstup/$key/moje#$third"
+page_has "$PUBLIC_HOST" "/vstup/$key/moje" '^Location: /moje[[:space:]]*$'
+expect 404 "$PUBLIC_HOST" "/vstup/$key/map"
 ENV_FILE="$env_file" scripts/deploy/access-link.sh off
 cookie="access=$key" expect 200 "$PUBLIC_HOST" /
 expect 200 "$ADMIN_HOST" /
+
+echo "Without a mailbox nothing is sent any more."
+ENV_FILE="$env_file" scripts/deploy/mail.sh off
+[[ -z "$(docker ps -aq --filter "name=$name-mailer")" ]]
+fourth="$(send_report 4)"
+grep -q '"linkEmailed":false' <<< "$(my_report "$fourth" "")"

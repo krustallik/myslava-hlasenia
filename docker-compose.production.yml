@@ -7,6 +7,19 @@ x-logs: &logs
   driver: json-file
   options: { max-size: 10m, max-file: '5' }
 
+# What the application needs to know wherever it runs.
+x-application: &application
+  NODE_ENV: production
+  PUBLIC_ORIGIN: https://${PUBLIC_HOST:?}
+  ADMIN_ORIGIN: https://${ADMIN_HOST:?}
+  TRUST_PROXY_CIDRS: ${WEB_IP:-172.30.1.250}/32
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_NAME: ${DB_NAME:?}
+  DB_USER: myslava_runtime
+  DB_PASSWORD: ${DB_RUNTIME_PASSWORD:?}
+  JWT_SECRET: ${JWT_SECRET:?}
+
 x-restricted: &restricted
   logging: *logs
   cap_drop: [ALL]
@@ -46,23 +59,41 @@ services:
     image: ${COMPOSE_PROJECT_NAME:-myslava}-backend
     restart: unless-stopped
     environment:
-      NODE_ENV: production
+      <<: *application
       PORT: 5000
-      PUBLIC_ORIGIN: https://${PUBLIC_HOST:?}
-      ADMIN_ORIGIN: https://${ADMIN_HOST:?}
-      TRUST_PROXY_CIDRS: ${WEB_IP:-172.30.1.250}/32
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: ${DB_NAME:?}
-      DB_USER: myslava_runtime
-      DB_PASSWORD: ${DB_RUNTIME_PASSWORD:?}
-      JWT_SECRET: ${JWT_SECRET:?}
     depends_on:
       db:
         condition: service_healthy
-    # No way out: nothing the residents write can leave this server through the application.
+    # No way out: whoever broke into the part that talks to visitors could not send anything from this server.
     networks: [internal]
     mem_limit: 768m
+
+  # Sends letters to residents. The only part that can reach the internet and the only one that knows the password of
+  # the mailbox; nobody can talk to it. Runs only where scripts/deploy/mail.sh has set up a mailbox.
+  mailer:
+    <<: *restricted
+    profiles: [mail]
+    image: ${COMPOSE_PROJECT_NAME:-myslava}-backend
+    command: ['node', 'dist/scripts/mailer.js']
+    restart: unless-stopped
+    environment:
+      <<: *application
+      # While the sites are closed, the link in a letter also lets its reader in.
+      ACCESS_KEY: ${ACCESS_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      NODE_EXTRA_CA_CERTS: ${SMTP_CA_FILE:+/mail-server-ca.pem}
+    volumes:
+      - ${SMTP_CA_FILE:-/dev/null}:/mail-server-ca.pem:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal, outside]
+    mem_limit: 256m
+    healthcheck: { disable: true }
 
   web:
     <<: *restricted
@@ -160,6 +191,7 @@ networks:
     ipam:
       config:
         - subnet: ${INTERNAL_SUBNET:-172.30.1.0/24}
+  outside:
   proxy:
     external: true
     name: ${PROXY_NETWORK:?The Docker network of the reverse proxy}

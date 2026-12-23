@@ -5,5 +5,7 @@ location /vstup/ {
   add_header Set-Cookie "access=${ACCESS_KEY}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax";
   add_header Cache-Control no-store;
   add_header Referrer-Policy no-referrer;
+  # From a letter straight to the report. What follows # stays in the browser and survives the redirect.
+  rewrite /moje$ /moje redirect;
   return 302 /;
 }

@@ -1,7 +1,7 @@
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach } from 'vitest';
 
-export interface Letter {
+interface Letter {
   to: string;
   /** The head and the body as people read them. */
   source: string;

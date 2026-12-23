@@ -1,4 +1,4 @@
-/** The office that receives the reports. Check these four lines before the site is opened to people. */
+/** The office that receives the reports. Letters to residents name it too, see backend/src/config/office.ts. */
 export const OFFICE = {
   name: 'Miestny úrad Mestskej časti Košice-Myslava',
   controller: 'Mestská časť Košice-Myslava',
@@ -9,4 +9,4 @@ export const OFFICE = {
 } as const;
 
 /** The version of the text about personal data. A new text needs a new version, here and in the server (reportRules.ts). */
-export const CONSENT_VERSION = '2026-12-23';
+export const CONSENT_VERSION = '2026-12-24';

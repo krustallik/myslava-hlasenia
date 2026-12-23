@@ -128,6 +128,8 @@ export const en: Messages = {
     title: (number) => `Report no. ${number}`,
     thanks: 'Thank you, we have received your report.',
     duplicate: 'The report arrived with the previous attempt, so changes made after it are not included.',
+    linkEmailed: (email) =>
+      `We have sent a link to ${email}. Through it you can follow how the report goes on. When we close it, we will write to you again. If you cannot see the message, look into the spam folder too.`,
     linkTitle: 'Save the link to this page',
     linkHint: 'Only this link lets you see how the report continues and delete your data. Do not send it to anybody.',
     copy: 'Copy the link',
@@ -163,11 +165,11 @@ export const en: Messages = {
       ],
       [
         'What we collect and why',
-        'Phone, e-mail, name (if you give it), description, photographs and the place. We need them only to deal with the report. The legal basis is your consent under Article 6(1)(a) of the GDPR. The consent is voluntary, but without it we cannot take a report through this site.',
+        'Phone, e-mail, name (if you give it), description, photographs and the place. We need them only to deal with the report: you get an e-mail with a link to the report, and another one when we close it. The legal basis is your consent under Article 6(1)(a) of the GDPR. The consent is voluntary, but without it we cannot take a report through this site.',
       ],
       [
         'Who sees it',
-        'The staff of the local office who deal with the reports, and the administrator of the server. We send it to nobody else and make no automated decisions with it.',
+        'The staff of the local office who deal with the reports, and the administrator of the server. Messages to you are delivered by the provider of the mailbox they leave from. We send the data to nobody else and make no automated decisions with it.',
       ],
       [
         'What is public',
@@ -183,7 +185,7 @@ export const en: Messages = {
       ],
       [
         'Technical data',
-        'The site uses no tracking cookies. The browser remembers the language, the look and an unfinished report until you close the tab. The picture of the map comes from the servers of OpenStreetMap, which see your IP address. Our server remembers the IP address for a short time as protection against abuse.',
+        'The site uses no tracking cookies; we only count how many times a day somebody opened it, not who. The browser remembers the language, the look and an unfinished report until you close the tab. If you allow the position, only your browser shows it on the map; it is not sent to us. The picture of the map comes from the servers of OpenStreetMap, which see your IP address. Our server remembers the IP address for a short time as protection against abuse.',
       ],
     ],
   },

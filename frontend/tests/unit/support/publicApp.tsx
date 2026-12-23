@@ -31,7 +31,10 @@ export const MINE = {
   personalDataRemovedAt: null,
   photos: [],
   history: [{ at: '2026-10-20T10:00:00.000Z', status: 'new' }],
+  linkEmailed: false,
 };
+/** The secret of the page of the sender, as the server makes it. */
+export const TOKEN = 'made-by-the-server';
 export const SITE = { area: AREA, retention: { days: 730, limitDays: 730 } };
 
 export const json = (body: unknown, status = 200) =>
@@ -43,7 +46,7 @@ const usualAnswers: typeof answers = {
   'GET /site': () => json({ success: true, data: SITE }),
   'GET /lamps': () => json({ success: true, data: [LAMP, REPORTED] }),
   'GET /disorders': () => json({ success: true, data: [DISORDER] }),
-  'POST /reports': () => json({ success: true, data: { number: 12, duplicate: false } }, 201),
+  'POST /reports': () => json({ success: true, data: { number: 12, token: TOKEN, duplicate: false } }, 201),
   'GET /my-report': () => json({ success: true, data: MINE }),
   'DELETE /my-report/personal-data': () => json({ success: true, data: null }),
 };

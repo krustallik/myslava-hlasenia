@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { answers, callsTo, json, MINE, open, SITE } from './support/publicApp';
+import { answers, callsTo, json, MINE, open, SITE, TOKEN } from './support/publicApp';
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('radio', { name: /Skládka alebo odpad/ }));
@@ -48,11 +48,27 @@ describe('the form', () => {
       consentVersion: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       locale: 'sk',
     });
-    // The page of the sender opens with the same secret, sent in a header and not in the address.
+    // The page of the sender opens with the secret from the answer, sent in a header and not in the address.
     const [url, init] = callsTo('/my-report')[0];
-    expect(init?.headers).toEqual({ 'X-Report-Token': body.get('trackingToken') });
-    expect(String(url)).not.toContain(String(body.get('trackingToken')));
+    expect(init?.headers).toEqual({ 'X-Report-Token': TOKEN });
+    expect(String(url)).not.toContain(TOKEN);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['says that the link is in the mail', () => json({ success: true, data: { ...MINE, linkEmailed: true } }), true],
+    ['offers the link itself when no letter can leave', () => json({ success: true, data: MINE }), false],
+    ['offers the link itself when it cannot find out', () => json({ message: 'down' }, 502), false],
+  ])('%s', async (_name, answer, emailed) => {
+    const user = userEvent.setup();
+    answers['GET /my-report'] = answer;
+    open('/report?place=48.71,21.2');
+    await fillForm(user);
+    await user.click(send());
+    const letter = /^Na adresu jana@example\.test sme vám poslali odkaz/;
+    await screen.findByText(emailed ? letter : 'Uložte si odkaz na túto stránku');
+    expect(screen.queryByText(letter) !== null).toBe(emailed);
+    expect(screen.queryByRole('button', { name: 'Kopírovať odkaz' }) === null).toBe(emailed);
   });
 
   it('repeats a failed attempt under the same number, so the office gets it once', async () => {
@@ -64,7 +80,7 @@ describe('the form', () => {
     await fillForm(user);
     await user.click(send());
     expect((await screen.findByRole('alert')).textContent).toContain('Nepodarilo sa spojiť so serverom.');
-    answers['POST /reports'] = () => json({ success: true, data: { number: 12, duplicate: true } });
+    answers['POST /reports'] = () => json({ success: true, data: { number: 12, token: TOKEN, duplicate: true } });
     await user.click(send());
     expect(await screen.findByText(/^Hlásenie prišlo už pri predošlom pokuse/)).toBeTruthy();
     const attempts = callsTo('/reports').map(([, init]) => (init?.body as FormData).get('attemptId'));

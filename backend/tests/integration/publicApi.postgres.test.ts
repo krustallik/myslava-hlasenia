@@ -85,7 +85,11 @@ describe.skipIf(!databaseTestsEnabled)('what a resident can do', () => {
     expect((await get(`/photos/${rows[0].id}`)).status).toBe(404);
     const { rows: stored } = await pool.query('SELECT contact_phone, contact_name, consent_version FROM reports');
     expect(stored).toEqual([
-      { contact_phone: '+421905123456', contact_name: 'Skúšobný Obyvateľ', consent_version: '2026-12-23' },
+      {
+        contact_phone: '+421905123456',
+        contact_name: 'Skúšobný Obyvateľ',
+        consent_version: reportFields().consentVersion,
+      },
     ]);
   });
 

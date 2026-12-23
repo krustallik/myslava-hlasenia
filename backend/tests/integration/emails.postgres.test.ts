@@ -140,13 +140,13 @@ describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
     const { letters, answers, work } = await startAll();
     const first = await report();
     answers.AUTH = '535 Wrong password';
-    expect(await work()).toBe(false);
+    expect(await work()).toBe('EAUTH 535');
     expect(await queue()).toMatchObject([{ attempts: 0, sent: false, failed: false, later: false }]);
     // Until it is repaired nobody is promised a letter, but the letters are kept.
     expect((await myReport(first.token)).linkEmailed).toBe(false);
     expect((await myReport((await report()).token)).linkEmailed).toBe(false);
     answers.AUTH = '235 Welcome';
-    expect(await work()).toBe(true);
+    expect(await work()).toBeNull();
     expect(letters).toHaveLength(2);
     expect((await myReport(first.token)).linkEmailed).toBe(true);
   });
@@ -154,7 +154,7 @@ describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
   it('never send the password over a connection that is not encrypted', async () => {
     const { heard, letters, work } = await startAll({ encrypted: true });
     await report();
-    expect(await work()).toBe(false);
+    expect(await work()).toBe('ETLS 502');
     expect(letters).toEqual([]);
     expect(heard).toContain('EHLO');
     expect(heard).not.toContain('AUTH');
@@ -169,6 +169,16 @@ describe.skipIf(!databaseTestsEnabled)('letters to residents', () => {
     await work();
     expect(letters).toHaveLength(10);
     expect((await myReport(receipts[10].token)).linkEmailed).toBe(false);
+  });
+
+  it('do not arrive after a week, when nobody expects them any more', async () => {
+    const { letters, work } = await startAll();
+    const { token } = await report();
+    await pool.query("UPDATE report_emails SET created_at = NOW() - INTERVAL '8 days'");
+    await work();
+    expect(letters).toEqual([]);
+    expect(await queue()).toMatchObject([{ failed: true, error: 'LATE' }]);
+    expect((await myReport(token)).linkEmailed).toBe(false);
   });
 
   it('are not promised or stored where nobody has set up a mailbox', async () => {
