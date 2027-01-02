@@ -110,18 +110,36 @@ describe('what holds for the whole office', () => {
   });
 
   it.each([
-    [{ state: 'off' }, /^Vypnuté\..*Zapína ich správca servera\./],
-    [{ state: 'works', from: 'hlasenia@example.test' }, /^Fungujú\..*hlasenia@example\.test/],
-    [{ state: 'broken', from: 'a@example.test', reason: 'login' }, /^Neodchádzajú\..*neprijal meno alebo heslo/],
-    [{ state: 'broken', from: 'a@example.test', reason: 'connection' }, /^Neodchádzajú\..*nedá pripojiť/],
-    [{ state: 'broken', from: 'a@example.test', reason: 'sender' }, /^Neodchádzajú\..*a@example\.test/],
-    [{ state: 'broken', from: 'a@example.test', reason: 'silent' }, /^Neodchádzajú\..*prestal ozývať/],
-    [{ state: 'broken', from: 'a@example.test', reason: 'something new' }, /^Neodchádzajú\..*odpovedal chybou/],
+    [{ state: 'off' }, /^Zapína správca servera\.$/],
+    [{ state: 'works', from: 'hlasenia@example.test' }, /^hlasenia@example\.test$/],
+    [{ state: 'broken', from: 'a@example.test', reason: 'login' }, /neprijal meno alebo heslo/],
+    [{ state: 'broken', from: 'a@example.test', reason: 'connection' }, /nedá pripojiť/],
+    [
+      { state: 'broken', from: 'a@example.test', reason: 'sender' },
+      /nedovolí posielať správy z adresy a@example\.test/,
+    ],
+    [{ state: 'broken', from: 'a@example.test', reason: 'silent' }, /prestal ozývať/],
+    [{ state: 'broken', from: 'a@example.test', reason: 'something new' }, /odpovedal chybou/],
   ])('is said about the e-mails without any codes: %o', async (mail, words) => {
     api.getSettings.mockResolvedValue({ ...SETTINGS, mail });
     render(<AdminSettingsPage />);
-    const letters = await card('E-maily obyvateľom');
+    const letters = await card('Odosielanie správ');
     expect(letters.getByText(words)).toBeTruthy();
+  });
+
+  it('shows live SMS gateway status and balance and hides help until clicked', async () => {
+    const user = userEvent.setup();
+    api.getSettings.mockResolvedValue({
+      ...SETTINGS,
+      mail: { state: 'works', from: 'hlasenia@example.test' },
+      sms: { state: 'works', from: 'Myslava', balance: 0.5, currency: 'EUR' },
+    });
+    render(<AdminSettingsPage />);
+    const messaging = await card('Odosielanie správ');
+    expect(messaging.getByText(/Funguje · 0,50 €/)).toBeTruthy();
+    expect(messaging.queryByText(/Server pravidelne testuje/)).toBeNull();
+    await user.click(messaging.getByRole('button', { name: 'Nápoveda: Odosielanie správ' }));
+    expect(messaging.getByText(/Server pravidelne testuje/)).toBeTruthy();
   });
 
   it('is how long personal data stays; a shorter time deletes some at once, so it has to be confirmed', async () => {

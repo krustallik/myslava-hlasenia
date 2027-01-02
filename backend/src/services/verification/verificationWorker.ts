@@ -2,10 +2,16 @@ import type { SmsConfig } from '../../config/sms.js';
 import { pool } from '../../db/pool.js';
 import { saveSetting } from '../appSettings.service.js';
 import type { VerificationChannel } from './verificationCrypto.js';
-import { emailVerificationText, sendSevenSms } from './verificationDelivery.js';
+import {
+  checkSevenSmsHealth,
+  emailVerificationText,
+  sendSevenSms,
+  type SmsHealthResult,
+} from './verificationDelivery.js';
 import { VerificationStore } from './verificationStore.js';
 
 const SIGN_OF_LIFE_MS = 60_000;
+const HEALTH_CHECK_MS = 5 * 60_000;
 const PRUNE_EVERY_MS = 5 * 60_000;
 
 interface PendingDelivery {
@@ -25,7 +31,21 @@ export interface VerificationWorkerOptions {
 export function createVerificationWorker({ sendEmail, sms }: VerificationWorkerOptions) {
   const store = new VerificationStore(pool);
   let lastHeartbeat = 0;
+  let lastHealthCheck = 0;
   let lastPrune = 0;
+  let smsHealth: SmsHealthResult = { works: false, balance: null, currency: 'EUR', error: null };
+
+  async function persistSmsState(): Promise<void> {
+    if (!sms) return;
+    await saveSetting('sms', {
+      works: smsHealth.works,
+      from: sms.from,
+      balance: smsHealth.balance,
+      currency: smsHealth.currency,
+      error: smsHealth.error,
+    });
+    lastHeartbeat = Date.now();
+  }
 
   async function deliverOne(): Promise<boolean> {
     const client = await pool.connect();
@@ -53,6 +73,8 @@ export function createVerificationWorker({ sendEmail, sms }: VerificationWorkerO
         } else {
           if (!sms) throw new Error('SMS_NOT_CONFIGURED');
           await sendSevenSms(sms, { recipient: item.recipient, code: item.code, locale: item.locale });
+          // Refresh balance on next tick so the admin sees updated credit shortly after sending.
+          lastHealthCheck = 0;
         }
         await client.query(
           `UPDATE contact_verification_deliveries
@@ -62,6 +84,11 @@ export function createVerificationWorker({ sendEmail, sms }: VerificationWorkerO
         );
       } catch (error) {
         const message = error instanceof Error ? error.message.slice(0, 120) : 'DELIVERY_FAILED';
+        if (item.channel === 'phone' && sms) {
+          const code = message.includes('900') ? 'AUTH' : message.includes('500') ? 'CREDIT' : 'OTHER';
+          smsHealth = { ...smsHealth, works: false, error: code };
+          lastHealthCheck = 0;
+        }
         await client.query(
           `UPDATE contact_verification_deliveries
               SET status = 'failed', recipient = NULL, code = NULL, error = $2, completed_at = clock_timestamp()
@@ -85,9 +112,14 @@ export function createVerificationWorker({ sendEmail, sms }: VerificationWorkerO
     },
     async maintain(): Promise<void> {
       const now = Date.now();
-      if (sms && now - lastHeartbeat >= SIGN_OF_LIFE_MS) {
-        await saveSetting('sms', { works: true, from: sms.from });
-        lastHeartbeat = now;
+      if (sms) {
+        if (now - lastHealthCheck >= HEALTH_CHECK_MS) {
+          smsHealth = await checkSevenSmsHealth(sms);
+          lastHealthCheck = now;
+          await persistSmsState();
+        } else if (now - lastHeartbeat >= SIGN_OF_LIFE_MS) {
+          await persistSmsState();
+        }
       }
       if (now - lastPrune >= PRUNE_EVERY_MS) {
         await store.pruneExpired();

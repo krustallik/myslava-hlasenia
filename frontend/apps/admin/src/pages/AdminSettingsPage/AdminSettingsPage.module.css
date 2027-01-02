@@ -2,17 +2,20 @@
   margin-top: var(--space-lg);
 }
 .group > h2 {
-  margin: 0;
+  margin: 0 0 var(--space-md);
   font-size: 1.25rem;
-}
-.group > p {
-  margin: var(--space-xs) 0 var(--space-md);
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
+}
+
+.viewsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md) var(--space-lg);
 }
 
 .view {
@@ -23,11 +26,188 @@
   gap: var(--space-sm);
 }
 
+.previewFrame {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-hover-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.previewHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.previewTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-sm);
+}
+
+.previewTile {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.previewTile[data-visible='false'],
+.previewSection[data-visible='false'] {
+  background: transparent;
+  border-color: var(--color-control-border);
+  border-style: dashed;
+  opacity: 0.62;
+}
+
+.previewTile input,
+.previewSection input {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.previewTile:focus-within,
+.previewSection:focus-within {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.previewSample {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.previewLabel {
+  padding-right: 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.previewState {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.previewSections {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.previewSection {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 0.65rem 2.25rem 0.65rem 0.75rem;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.previewSectionText {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.serviceList {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.serviceRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-hover-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.serviceMeta {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.serviceDetail {
+  grid-column: 1 / -1;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statusPill::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.statusPill[data-state='works'] {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface));
+}
+
+.statusPill[data-state='warn'] {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 16%, var(--color-surface));
+}
+
+.statusPill[data-state='broken'] {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface));
+}
+
+.statusPill[data-state='off'] {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
 .effects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
-  margin: var(--space-xs) 0;
+  margin: var(--space-xs) 0 0;
 }
 .effects dt {
   font-weight: 600;
@@ -45,6 +225,7 @@
 
 @media (max-width: 56rem) {
   .cards,
+  .viewsGrid,
   .effects {
     grid-template-columns: minmax(0, 1fr);
   }
