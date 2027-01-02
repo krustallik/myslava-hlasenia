@@ -29,7 +29,7 @@ const MAX_DESCRIPTION = 2000;
 const MAX_NAME = 120;
 
 /** The same ways to write a number the server accepts, see backend/src/domain/reportInput.ts. */
-function isPhone(value: string): boolean {
+export function isPhone(value: string): boolean {
   let digits = value.replace(/[\s().\-–/]/g, '').replace(/^00/, '+');
   if (/^0[1-9]\d{8}$/.test(digits)) digits = `+421${digits.slice(1)}`;
   else if (/^421\d{9}$/.test(digits)) digits = `+${digits}`;
@@ -37,26 +37,34 @@ function isPhone(value: string): boolean {
   return /^\+[1-9]\d{7,14}$/.test(digits);
 }
 
-const isEmail = (value: string) =>
+export const isEmail = (value: string) =>
   value.trim().length <= 254 &&
   /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/.test(value.trim());
 
 /** The list says everything about a lamp, only "something else" needs words. */
 export const asksForWords = (kind: ReportKind, category: string) => kind === 'disorder' || category === 'other';
 
-/** What is still wrong. The server checks everything again. */
+export interface VerifiedContacts {
+  phone: boolean;
+  email: boolean;
+}
+
+/** What is still wrong. Format is always checked; `checks` enables one-time code verification. */
 export function findErrors(
   kind: ReportKind,
   values: ReportValues,
   checks: ContactChecks,
+  verified: VerifiedContacts = { phone: false, email: false },
 ): Partial<Record<Field, ErrorName>> {
   const description = asksForWords(kind, values.category) ? values.description.trim() : '';
   const errors: Partial<Record<Field, ErrorName>> = {};
   if (!values.category) errors.category = 'category';
   if (description.length > MAX_DESCRIPTION) errors.description = 'descriptionLong';
   else if (values.category === 'other' && !description) errors.description = 'description';
-  if (checks.phone && !isPhone(values.phone)) errors.phone = 'phone';
-  if (checks.email && !isEmail(values.email)) errors.email = 'email';
+  if (!isPhone(values.phone)) errors.phone = 'phone';
+  else if (checks.phone && !verified.phone) errors.phone = 'phoneVerify';
+  if (!isEmail(values.email)) errors.email = 'email';
+  else if (checks.email && !verified.email) errors.email = 'emailVerify';
   if (values.name.trim().length > MAX_NAME) errors.name = 'name';
   if (!values.consent) errors.consent = 'consent';
   return errors;
@@ -70,6 +78,10 @@ export function explainRefusal(code: string, field?: string): { error: ErrorName
       if (known) return { error: known, field: known };
       return { error: field === 'place' || field === 'lamp' ? field : 'unknown' };
     }
+    case 'PHONE_VERIFICATION_REQUIRED':
+      return { error: 'phoneVerify', field: 'phone' };
+    case 'EMAIL_VERIFICATION_REQUIRED':
+      return { error: 'emailVerify', field: 'email' };
     case 'REPORT_CONSENT_OUTDATED':
       return { error: 'consentOutdated' };
     case 'REPORT_OUTSIDE_AREA':

@@ -144,5 +144,9 @@ export function createMailer(mail: MailConfig) {
         text: 'Schránka funguje. Hlásenia Myslava môžu posielať e-maily.',
       });
     },
+    /** Sends a short-lived verification code using the already configured mailbox. */
+    async sendVerification(address: string, content: { subject: string; text: string }): Promise<void> {
+      await send(address, content);
+    },
   };
 }

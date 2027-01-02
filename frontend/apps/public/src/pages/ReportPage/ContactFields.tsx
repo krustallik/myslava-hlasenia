@@ -1,18 +1,32 @@
 import ui from '@/components/ui.module.css';
 import { usePreferences } from '@/i18n/Preferences';
 import type { ContactChecks } from '@/api/mapData';
-import type { Field, ReportValues } from './reportRules';
+import { ContactVerificationBox, type VerifiedContact } from './ContactVerificationBox';
+import { isEmail, isPhone, type Field, type ReportValues } from './reportRules';
 import styles from './ReportForm.module.css';
 import { TextField } from './TextField';
 
 interface Props {
   values: ReportValues;
   checks: ContactChecks;
+  verifiedPhone: VerifiedContact | null;
+  verifiedEmail: VerifiedContact | null;
+  onPhoneVerified: (value: VerifiedContact | null) => void;
+  onEmailVerified: (value: VerifiedContact | null) => void;
   say: (field: Field) => string | undefined;
   onChange: (changed: Partial<ReportValues>) => void;
 }
 
-export function ContactFields({ values, checks, say, onChange }: Props) {
+export function ContactFields({
+  values,
+  checks,
+  verifiedPhone,
+  verifiedEmail,
+  onPhoneVerified,
+  onEmailVerified,
+  say,
+  onChange,
+}: Props) {
   const text = usePreferences().messages.form;
   const consentError = say('consent');
   return (
@@ -27,9 +41,18 @@ export function ContactFields({ values, checks, say, onChange }: Props) {
         maxLength={60}
         value={values.phone}
         error={say('phone')}
-        required={checks.phone}
+        required
         onChange={(phone) => onChange({ phone })}
       />
+      {checks.phone && (
+        <ContactVerificationBox
+          channel="phone"
+          target={values.phone}
+          valid={isPhone(values.phone)}
+          verified={verifiedPhone}
+          onVerified={onPhoneVerified}
+        />
+      )}
       <TextField
         name="email"
         type="email"
@@ -38,9 +61,18 @@ export function ContactFields({ values, checks, say, onChange }: Props) {
         maxLength={254}
         value={values.email}
         error={say('email')}
-        required={checks.email}
+        required
         onChange={(email) => onChange({ email })}
       />
+      {checks.email && (
+        <ContactVerificationBox
+          channel="email"
+          target={values.email}
+          valid={isEmail(values.email)}
+          verified={verifiedEmail}
+          onVerified={onEmailVerified}
+        />
+      )}
       <TextField
         name="name"
         type="text"

@@ -310,8 +310,8 @@ test('the settings hold for the pages of the office and for the form of the resi
   await views.getByRole('group', { name: 'Hlásenia' }).getByRole('button', { name: 'Mapa' }).click();
   await expect(views.getByRole('status')).toHaveText('Uložené.');
   const form = card('Formulár pre obyvateľov');
-  await form.getByLabel('Kontrolovať telefónne číslo').uncheck();
-  await form.getByLabel('Kontrolovať e-mail').uncheck();
+  await form.getByLabel('Overiť telefónne číslo SMS kódom').check();
+  await form.getByLabel('Overiť e-mail kódom').check();
   await expect(form.getByRole('status')).toHaveText('Uložené.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await axe(page);
@@ -324,10 +324,18 @@ test('the settings hold for the pages of the office and for the form of the resi
   await expect(page.getByRole('region', { name: 'Mapa hlásení' })).toBeVisible();
 
   await page.goto('/report?place=48.7125,21.1985');
+  await expect(page.getByRole('button', { name: 'Poslať SMS kód' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Poslať kód na e-mail' })).toBeVisible();
+
+  // Switch OTP off again and verify format is still enforced while submission works without codes.
+  await page.goto(`${ADMIN_ORIGIN}/settings`);
+  await card('Formulár pre obyvateľov').getByLabel('Overiť telefónne číslo SMS kódom').uncheck();
+  await card('Formulár pre obyvateľov').getByLabel('Overiť e-mail kódom').uncheck();
+  await expect(card('Formulár pre obyvateľov').getByRole('status')).toHaveText('Uložené.');
+
+  await page.goto('/report?place=48.7125,21.1985');
   await page.getByRole('radio', { name: /Vandalizmus/ }).check();
-  await expect(page.getByLabel('Telefón (nepovinné)')).toBeVisible();
-  await expect(page.getByLabel('E-mail (nepovinné)')).toBeVisible();
-  await page.getByRole('checkbox', { name: /^Súhlasím/ }).check();
+  await fillContact(page);
   await page.getByRole('button', { name: 'Odoslať hlásenie' }).click();
   await expect(page.getByRole('heading', { name: /^Hlásenie č\. \d+$/ })).toBeVisible();
   await expect(page.getByText('Uložte si odkaz na túto stránku')).toBeVisible();

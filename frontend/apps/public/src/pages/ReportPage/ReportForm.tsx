@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Area, Position } from '@shared/map/area';
 import { PlacePreview } from '@shared/map/PlacePreview';
@@ -11,6 +11,7 @@ import { CONSENT_VERSION } from '@/config/office';
 import { usePreferences } from '@/i18n/Preferences';
 import { CategoryField } from './CategoryField';
 import { ContactFields } from './ContactFields';
+import type { VerifiedContact } from './ContactVerificationBox';
 import { forgetDraft, readDraft, saveDraft } from './draft';
 import { PhotosField } from './PhotosField';
 import {
@@ -46,6 +47,16 @@ export function ReportForm({ kind, area, position, lamp, checks, choosePlace }: 
   const [errors, setErrors] = useState<Partial<Record<Field, ErrorName>>>({});
   const [refusal, setRefusal] = useState<ErrorName | null>(null);
   const [sending, setSending] = useState(false);
+  const [verifiedPhone, setVerifiedPhone] = useState<VerifiedContact | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState<VerifiedContact | null>(null);
+  const handlePhoneVerified = useCallback((value: VerifiedContact | null) => {
+    setVerifiedPhone(value);
+    if (value) setErrors((current) => ({ ...current, phone: undefined }));
+  }, []);
+  const handleEmailVerified = useCallback((value: VerifiedContact | null) => {
+    setVerifiedEmail(value);
+    if (value) setErrors((current) => ({ ...current, email: undefined }));
+  }, []);
   const photos = usePhotos();
   const photosLost = draft.photoCount > 0 && photos.photos.length === 0;
   const { latitude, longitude } = lamp ?? position;
@@ -82,7 +93,10 @@ export function ReportForm({ kind, area, position, lamp, checks, choosePlace }: 
     event.preventDefault();
     if (sending || photos.loading) return;
     setRefusal(null);
-    const found = findErrors(kind, values, checks);
+    const found = findErrors(kind, values, checks, {
+      phone: verifiedPhone?.target === values.phone,
+      email: verifiedEmail?.target === values.email,
+    });
     if (Object.keys(found).length > 0) {
       showErrors(found);
       return;
@@ -98,6 +112,12 @@ export function ReportForm({ kind, area, position, lamp, checks, choosePlace }: 
           name: values.name,
           phone: values.phone,
           email: values.email,
+          ...(verifiedPhone && verifiedPhone.target === values.phone
+            ? { phoneVerificationIntentId: verifiedPhone.intentId, phoneVerificationToken: verifiedPhone.token }
+            : {}),
+          ...(verifiedEmail && verifiedEmail.target === values.email
+            ? { emailVerificationIntentId: verifiedEmail.intentId, emailVerificationToken: verifiedEmail.token }
+            : {}),
           consentVersion: CONSENT_VERSION,
           locale,
           attemptId: draft.attemptId,
@@ -157,7 +177,16 @@ export function ReportForm({ kind, area, position, lamp, checks, choosePlace }: 
           {photosLost && <p className={ui.muted}>{text.photosLost}</p>}
           <PhotosField {...photos} />
         </section>
-        <ContactFields values={values} checks={checks} say={say} onChange={change} />
+        <ContactFields
+          values={values}
+          checks={checks}
+          verifiedPhone={verifiedPhone}
+          verifiedEmail={verifiedEmail}
+          onPhoneVerified={handlePhoneVerified}
+          onEmailVerified={handleEmailVerified}
+          say={say}
+          onChange={change}
+        />
         {refusal && (
           <p className={ui.error} role="alert">
             {text.errors[refusal]}

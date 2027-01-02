@@ -19,18 +19,16 @@ export function AdminSettingsPage() {
       <h1 className={shared.heading}>Nastavenia</h1>
       <div className={styles.group}>
         <h2>Iba pre vás</h2>
-        <p className={shared.muted}>Každý administrátor má tieto dve nastavenia vlastné.</p>
         <OwnChoices />
       </div>
       <div className={styles.group}>
         <h2>Pre celý úrad</h2>
-        <p className={shared.muted}>Platí pre všetkých administrátorov a pre stránku, ktorú vidia obyvatelia.</p>
         {!office && !error && <p role="status">Načítavam…</p>}
         <RequestError message={error} onRetry={reload} />
         {office && (
           <div className={styles.cards}>
-            <ContactChecksCard loaded={office.contactChecks} />
-            <MailCard mail={office.mail} />
+            <ContactChecksCard loaded={office.contactChecks} mail={office.mail} sms={office.sms} />
+            <MailCard mail={office.mail} sms={office.sms} />
             <RetentionCard loaded={office.retention} />
           </div>
         )}

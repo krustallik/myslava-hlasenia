@@ -71,21 +71,32 @@ describe('the form', () => {
     expect(screen.queryByRole('button', { name: 'Kopírovať odkaz' }) === null).toBe(emailed);
   });
 
-  it('insists on a phone and an e-mail only when the office checks them', async () => {
+  it('requires OTP verification when the office enables it and attaches verification tokens', async () => {
     const user = userEvent.setup();
     answers['GET /site'] = () =>
-      json({ success: true, data: { ...SITE, contactChecks: { phone: false, email: false } } });
+      json({ success: true, data: { ...SITE, contactChecks: { phone: false, email: true } } });
+    answers['POST /contact-verification/request'] = () =>
+      json({ success: true, data: { intentId: 'intent-1', expiresInSeconds: 600, retryAfterSeconds: 60 } });
+    answers['POST /contact-verification/verify'] = () =>
+      json({ success: true, data: { verificationToken: 'tok-email-verified', expiresInSeconds: 600 } });
     open('/report?place=48.71,21.2');
-    await user.click(await screen.findByRole('radio', { name: /Skládka alebo odpad/ }));
-    const phone = screen.getByRole('textbox', { name: 'Telefón (nepovinné)' }) as HTMLInputElement;
-    expect(phone.maxLength).toBe(60);
-    await user.type(phone, 'cez susedu');
-    expect((screen.getByRole('textbox', { name: 'E-mail (nepovinné)' }) as HTMLInputElement).maxLength).toBe(254);
-    await user.click(screen.getByRole('checkbox', { name: /^Súhlasím/ }));
+    await fillForm(user);
+    await user.click(send());
+    expect((await screen.findByRole('alert')).textContent).toBe('Overte e-mailovú adresu 6-miestnym kódom.');
+    expect(callsTo('/reports')).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Poslať kód na e-mail' }));
+    await user.type(await screen.findByRole('textbox', { name: '6-miestny overovací kód' }), '123456');
+    await user.click(screen.getByRole('button', { name: 'Overiť kód' }));
+    expect(await screen.findByText('E-mailová adresa je overená.')).toBeTruthy();
+
     await user.click(send());
     expect(await screen.findByRole('heading', { name: 'Hlásenie č. 12' })).toBeTruthy();
     const body = callsTo('/reports')[0][1]?.body as FormData;
-    expect(Object.fromEntries(body)).toMatchObject({ phone: 'cez susedu', email: '' });
+    expect(Object.fromEntries(body)).toMatchObject({
+      emailVerificationIntentId: 'intent-1',
+      emailVerificationToken: 'tok-email-verified',
+    });
   });
 
   it('repeats a failed attempt under the same number, so the office gets it once', async () => {

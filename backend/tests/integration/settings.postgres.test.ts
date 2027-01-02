@@ -11,43 +11,74 @@ const submit = async (fields: Parameters<typeof reportForm>[0] = {}) =>
 const dataOf = async (answer: Promise<Response>) => (await jsonOf(answer)).data;
 
 describe.skipIf(!databaseTestsEnabled)('the check of contacts', () => {
-  it('can be switched off by the office, separately for the phone and for the e-mail', async () => {
-    await startApi();
+  it('always checks format and lets the office toggle OTP verification separately for phone and e-mail', async () => {
+    const sent: Array<{ channel: string; recipient: string; code: string }> = [];
+    await startApi({
+      verificationDelivery: {
+        async sendCode(request) {
+          sent.push(request);
+        },
+      },
+    });
     const { username, send } = await signedIn();
     const checks = async () => (await dataOf(fetch(`${baseUrl}/api/site`))).contactChecks;
-    expect(await checks()).toEqual({ phone: true, email: true });
+    expect(await checks()).toEqual({ phone: false, email: false });
+    // Format is always checked even when OTP verification is off.
     expect(await submit({ phone: undefined })).toBe(400);
+    expect(await submit({ phone: 'cez susedu' })).toBe(400);
+    expect(await submit({ email: 'nemám' })).toBe(400);
+    expect(await submit()).toBe(201);
 
     for (const body of [undefined, {}, { phone: false }, { phone: 'no', email: true }, { phone: null, email: false }]) {
       expect((await send('PUT', '/settings/contact-checks', body)).status, JSON.stringify(body)).toBe(400);
     }
-    expect(await checks()).toEqual({ phone: true, email: true });
+    expect(await checks()).toEqual({ phone: false, email: false });
 
-    const withoutPhone = { phone: false, email: true };
-    expect(await dataOf(send('PUT', '/settings/contact-checks', withoutPhone))).toEqual(withoutPhone);
-    expect(await checks()).toEqual(withoutPhone);
-    expect((await dataOf(send('GET', '/settings'))).contactChecks).toEqual(withoutPhone);
-    expect(await submit({ phone: undefined })).toBe(201);
-    expect(await submit({ phone: 'cez susedu' })).toBe(201);
-    expect(await submit({ email: 'nemám' })).toBe(400);
+    const emailOnly = { phone: false, email: true };
+    expect(await dataOf(send('PUT', '/settings/contact-checks', emailOnly))).toEqual(emailOnly);
+    expect(await checks()).toEqual(emailOnly);
+    expect((await dataOf(send('GET', '/settings'))).contactChecks).toEqual(emailOnly);
+    // Without OTP token, submission is refused.
+    expect(await submit()).toBe(400);
 
+    // Request and verify an e-mail OTP, then submit successfully.
+    const req = await dataOf(
+      fetch(`${baseUrl}/api/contact-verification/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: 'email', target: 'obyvatel@example.test', locale: 'sk' }),
+      }),
+    );
+    expect(sent).toHaveLength(1);
+    const verified = await dataOf(
+      fetch(`${baseUrl}/api/contact-verification/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel: 'email',
+          target: 'obyvatel@example.test',
+          intentId: req.intentId,
+          code: sent[0].code,
+        }),
+      }),
+    );
+    expect(
+      await submit({
+        emailVerificationIntentId: req.intentId,
+        emailVerificationToken: verified.verificationToken,
+      }),
+    ).toBe(201);
+
+    // Turning on phone OTP requires an SMS code.
     await send('PUT', '/settings/contact-checks', { phone: true, email: false });
-    expect(await submit({ email: 'nemám' })).toBe(201);
-    expect(await submit({ email: undefined })).toBe(201);
-    expect(await submit({ phone: undefined })).toBe(400);
-    const { rows } = await pool.query('SELECT contact_phone AS phone, contact_email AS email FROM reports ORDER BY id');
-    expect(rows).toEqual([
-      { phone: null, email: 'obyvatel@example.test' },
-      { phone: 'cez susedu', email: 'obyvatel@example.test' },
-      { phone: '+421905123456', email: 'nemám' },
-      { phone: '+421905123456', email: null },
-    ]);
+    expect(await submit()).toBe(400);
+
     const { rows: log } = await pool.query(
       `SELECT details FROM admin_activity_logs
         WHERE actor_username_snapshot = $1 AND action = 'contact_checks_changed' ORDER BY id`,
       [username],
     );
-    expect(log.map(({ details }) => details)).toEqual([withoutPhone, { phone: true, email: false }]);
+    expect(log.map(({ details }) => details)).toEqual([emailOnly, { phone: true, email: false }]);
   });
 });
 

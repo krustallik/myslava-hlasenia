@@ -74,7 +74,7 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
       await installTrigramExtension(pool);
       await runMigrations(pool);
       const firstLedger = await pool.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
-      expect(firstLedger.rows.map((row) => row.version)).toEqual(['0001', '0002']);
+      expect(firstLedger.rows.map((row) => row.version)).toEqual(['0001', '0002', '0003']);
       const sourceMigration = fs.readFileSync(
         path.resolve(process.cwd(), 'src/db/migrations/0001_initial.sql'),
         'utf8',
@@ -181,7 +181,7 @@ describe.skipIf(!databaseTestsEnabled)('database migrations', () => {
       await installTrigramExtension(pool);
       await Promise.all([runMigrations(pool), runMigrations(second)]);
       const before = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
-      expect(before.rows.map((row) => row.version)).toEqual(['0001', '0002']);
+      expect(before.rows.map((row) => row.version)).toEqual(['0001', '0002', '0003']);
       await pool.query("UPDATE schema_migrations SET checksum=repeat('0',64) WHERE version='0001'");
       await expect(runMigrations(pool)).rejects.toThrow(/checksum\/name mismatch/i);
       const after = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
