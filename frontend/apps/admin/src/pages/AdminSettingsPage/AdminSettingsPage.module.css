@@ -68,10 +68,16 @@
 
 .previewTile[data-visible='false'],
 .previewSection[data-visible='false'] {
-  background: transparent;
+  background: var(--color-surface);
   border-color: var(--color-control-border);
   border-style: dashed;
-  opacity: 0.62;
+}
+
+.previewTile[data-visible='false'] .previewSample,
+.previewTile[data-visible='false'] .previewLabel,
+.previewSection[data-visible='false'] .previewLabel {
+  color: var(--color-muted);
+  text-decoration: line-through;
 }
 
 .previewTile input,
