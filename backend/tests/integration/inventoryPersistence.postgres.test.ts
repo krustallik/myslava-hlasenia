@@ -90,6 +90,7 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
 
   afterAll(async () => {
     if (workerStarted) await stopImportQueueWorker();
+    if (adminId) await pool.query('DELETE FROM admin_activity_logs WHERE admin_id = $1', [adminId]);
     await pool.query('DELETE FROM inventory_audit_events WHERE inventory_number_snapshot LIKE $1', [`${prefix}%`]);
     await pool.query('DELETE FROM import_batches WHERE filename LIKE $1', [`${prefix}%`]);
     await pool.query('DELETE FROM light_points WHERE inventory_number LIKE $1', [`${prefix}%`]);
@@ -165,6 +166,15 @@ describe.skipIf(!databaseTestsEnabled)('inventory persistence and import jobs', 
     expect(deleted.rows.map((row) => row.action)).toEqual(['create', 'update', 'delete']);
     expect(deleted.rows[2].inventory_number_snapshot).toBe(renamedIdentity);
     expect(deleted.rows[2].changed_fields).toHaveProperty('geom');
+    const activity = await pool.query<{ action: string }>(
+      `SELECT action FROM admin_activity_logs WHERE entity_type = 'light_point' AND entity_id = $1 ORDER BY id`,
+      [created.id],
+    );
+    expect(activity.rows.map((row) => row.action)).toEqual([
+      'light_point_created',
+      'light_point_updated',
+      'light_point_deleted',
+    ]);
     expect((await pool.query('SELECT 1 FROM light_points WHERE id = $1', [created.id])).rows).toHaveLength(0);
   });
 

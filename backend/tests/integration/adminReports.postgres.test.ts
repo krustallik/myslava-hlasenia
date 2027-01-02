@@ -164,6 +164,19 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
       ['status_changed', 'resolved', username],
       ['status_changed', 'in_progress', username],
     ]);
+    const activity = await pool.query<{ action: string }>(
+      `SELECT action FROM admin_activity_logs
+        WHERE entity_type = 'report' AND entity_id = $1 AND actor_username_snapshot = $2 ORDER BY id`,
+      [id, username],
+    );
+    expect(activity.rows.map((row) => row.action)).toEqual([
+      'report_status_changed',
+      'report_note_changed',
+      'report_description_published',
+      'report_photo_published',
+      'report_status_changed',
+      'report_status_changed',
+    ]);
   });
 
   it('go from step to step: never back to the beginning, and out of the end only by opening them again', async () => {
@@ -276,6 +289,9 @@ describe.skipIf(!databaseTestsEnabled)('reports in the administration', () => {
     }
     expect((await send('PATCH', `/reports/${id}`, {})).status).toBe(409);
     expect((await send('PUT', `/reports/${id}/photos/x`, { isPublic: true })).status).toBe(404);
+    expect(
+      (await send('PUT', `/reports/${id}/photos/00000000-0000-0000-0000-000000000000`, { isPublic: true })).status,
+    ).toBe(404);
     for (const unknown of ['0', 'x', '99999999999', String(id + 1000)]) {
       expect((await send('GET', `/reports/${unknown}`)).status, unknown).toBe(404);
       expect((await send('DELETE', `/reports/${unknown}`)).status, unknown).toBe(404);

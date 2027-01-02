@@ -41,8 +41,12 @@ case "${1:-}" in
     ;;
   test) send_trial "${2:?Usage: mail.sh test <address>}" ;;
   off)
-    compose rm -sf mailer
     save SMTP_HOST= SMTP_PORT=465 SMTP_USER= SMTP_PASSWORD= MAIL_FROM=
+    if grep -q '^SMS_API_KEY=.' "$env_file"; then
+      compose up -d --no-deps --force-recreate mailer
+    else
+      compose rm -sf mailer
+    fi
     # Letters that still wait would otherwise leave when somebody sets up a mailbox again.
     compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -q -U postgres -d "$POSTGRES_DB"' <<'SQL'
 DELETE FROM app_settings WHERE key = 'mailer';

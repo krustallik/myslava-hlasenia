@@ -90,7 +90,21 @@ async function saveWork(client: PoolClient, current: CurrentReport, next: Work, 
     [id, next.status, next.publicNote, next.internalNote, next.descriptionPublic],
   );
   for (const [action, status] of actions) await recordEvent(client, id, action, actor, status ?? null);
-  if (next.status !== current.status) await queueStatus(client, id, next.status);
+  if (next.status !== current.status) {
+    await queueStatus(client, id, next.status);
+    await logActivity(client, actor, 'report_status_changed', id, { from: current.status, to: next.status });
+  }
+  if (next.publicNote !== current.publicNote || next.internalNote !== current.internalNote) {
+    await logActivity(client, actor, 'report_note_changed', id);
+  }
+  if (next.descriptionPublic !== current.descriptionPublic) {
+    await logActivity(
+      client,
+      actor,
+      next.descriptionPublic ? 'report_description_published' : 'report_description_hidden',
+      id,
+    );
+  }
 }
 
 /**
@@ -119,19 +133,33 @@ export async function changeReport(id: number, body: Record<string, unknown>, ac
 export async function publishPhoto(id: number, photoId: string, isPublic: boolean, actor: Actor): Promise<void> {
   await inTransaction(pool, async (client) => {
     await lockReport(client, id);
-    const { rowCount } = await client.query(
-      'UPDATE report_photos SET is_public = $3 WHERE id = $1 AND report_id = $2 AND is_public <> $3',
-      [photoId, id, isPublic],
+    const { rows } = await client.query<{ is_public: boolean }>(
+      'SELECT is_public FROM report_photos WHERE id = $1 AND report_id = $2 FOR UPDATE',
+      [photoId, id],
     );
-    if (rowCount) await recordEvent(client, id, isPublic ? 'photo_published' : 'photo_hidden', actor);
+    if (!rows[0]) throw new AppError(404, 'Fotografia sa nenašla');
+    if (rows[0].is_public === isPublic) return;
+    await client.query('UPDATE report_photos SET is_public = $3 WHERE id = $1 AND report_id = $2', [
+      photoId,
+      id,
+      isPublic,
+    ]);
+    await recordEvent(client, id, isPublic ? 'photo_published' : 'photo_hidden', actor);
+    await logActivity(client, actor, isPublic ? 'report_photo_published' : 'report_photo_hidden', id, { photoId });
   });
 }
 
-async function logActivity(client: PoolClient, actor: Actor, action: string, id: number): Promise<void> {
+async function logActivity(
+  client: PoolClient,
+  actor: Actor,
+  action: string,
+  id: number,
+  details: Record<string, unknown> = {},
+): Promise<void> {
   await client.query(
     `INSERT INTO admin_activity_logs (admin_id, actor_username_snapshot, action, entity_type, entity_id, details)
-     VALUES ($1, $2, $3, 'report', $4, '{}'::jsonb)`,
-    [actor.id, actor.username, action, id],
+     VALUES ($1, $2, $3, 'report', $4, $5::jsonb)`,
+    [actor.id, actor.username, action, id, JSON.stringify(details)],
   );
 }
 
