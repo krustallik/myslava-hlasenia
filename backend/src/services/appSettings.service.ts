@@ -51,18 +51,43 @@ export async function setContactChecks(value: unknown): Promise<ContactChecks> {
   return checks;
 }
 
-export interface SmsGatewayState {
-  state: 'off' | 'works';
+export type SmsGatewayState =
+  | { state: 'off' }
+  | { state: 'works'; from: string; balance: number | null; currency: string }
+  | { state: 'broken'; from: string; reason: string };
+
+interface StoredSmsState {
+  works?: boolean;
   from?: string;
+  balance?: number | null;
+  currency?: string;
+  error?: string | null;
 }
 
-/** Whether the SMS verification gateway is configured and alive on the worker. */
+const SMS_REASONS: Partial<Record<string, string>> = {
+  AUTH: 'auth',
+  CREDIT: 'credit',
+  CONNECTION: 'connection',
+};
+
+/** Whether the SMS verification gateway is configured, reachable via HTTP balance check, and alive on the worker. */
 export async function getSmsState(): Promise<SmsGatewayState> {
-  const { rows } = await pool.query<{ value: { works?: boolean; from?: string }; alive: boolean }>(
+  const { rows } = await pool.query<{ value: StoredSmsState; alive: boolean }>(
     `SELECT value, updated_at > NOW() - INTERVAL '3 minutes' AS alive
        FROM app_settings
-      WHERE key = 'sms'`,
+      WHERE key = 'sms' AND updated_at > NOW() - INTERVAL '7 days'`,
   );
-  if (!rows[0] || !rows[0].alive || !rows[0].value.works) return { state: 'off' };
-  return { state: 'works', from: rows[0].value.from };
+  if (!rows[0]) return { state: 'off' };
+  const { value, alive } = rows[0];
+  const from = value.from || 'Myslava';
+  if (alive && value.works) {
+    return {
+      state: 'works',
+      from,
+      balance: typeof value.balance === 'number' ? value.balance : null,
+      currency: value.currency || 'EUR',
+    };
+  }
+  if (value.works) return { state: 'broken', from, reason: 'silent' };
+  return { state: 'broken', from, reason: SMS_REASONS[value.error ?? ''] ?? 'other' };
 }

@@ -18,7 +18,7 @@ const TIMES: Readonly<Record<number, string>> = {
 const RECOMMENDED = 365;
 const nameOf = (days: number) => TIMES[days] ?? `${days} dní`;
 
-/** How long personal data is kept, and why it cannot stay forever. */
+/** How long personal data is kept, with GDPR details tucked behind the help button. */
 export function RetentionCard({ loaded }: { loaded: RetentionSetting }) {
   const [setting, setSetting] = useState(loaded);
   const [days, setDays] = useState(loaded.days);
@@ -49,22 +49,29 @@ export function RetentionCard({ loaded }: { loaded: RetentionSetting }) {
   };
 
   return (
-    <Card title="Osobné údaje" wide>
-      <p>
-        Telefón a e-mail obyvateľa potrebujete iba dovtedy, kým hlásenie vybavujete. Zákon (GDPR) nedovoľuje nechávať si
-        ich dlhšie, než treba, preto ich aplikácia po uzavretí hlásenia sama vymaže. Vy určíte, po akom čase. Úplne
-        vypnúť sa to nedá.
-      </p>
-      <dl className={styles.effects}>
-        <div>
-          <dt>Vymaže sa</dt>
-          <dd>telefón, e-mail, meno, interná poznámka a tiež opis a fotografie, ktoré ste nezverejnili</dd>
-        </div>
-        <div>
-          <dt>Ostane</dt>
-          <dd>čo sa stalo, kde a kedy, číslo lampy, stav, správa pre obyvateľa, zverejnený opis a fotografie</dd>
-        </div>
-      </dl>
+    <Card
+      title="Osobné údaje"
+      wide
+      help={
+        <>
+          <p>
+            Zákon (GDPR) nedovoľuje nechávať si kontakt obyvateľa dlhšie, než treba, preto ho aplikácia po uzavretí
+            hlásenia sama vymaže. Najneskôr sa vymaže {nameOf(setting.limitDays)} po odoslaní, aj keď hlásenie ostane
+            otvorené. Zvolený čas vidia aj obyvatelia v texte o osobných údajoch.
+          </p>
+          <dl className={styles.effects}>
+            <div>
+              <dt>Vymaže sa</dt>
+              <dd>telefón, e-mail, meno, interná poznámka a nezverejnený opis či fotografie</dd>
+            </div>
+            <div>
+              <dt>Ostane</dt>
+              <dd>čo sa stalo, kde a kedy, číslo lampy, stav, správa pre obyvateľa, zverejnený opis a fotografie</dd>
+            </div>
+          </dl>
+        </>
+      }
+    >
       <form className={styles.retention} onSubmit={(event) => void save(event)}>
         <label className={shared.selectField}>
           Vymazať po uzavretí hlásenia
@@ -82,11 +89,6 @@ export function RetentionCard({ loaded }: { loaded: RetentionSetting }) {
         </button>
       </form>
       <SaveOutcome outcome={outcome} />
-      <p className={shared.muted}>
-        Najneskôr sa údaje vymažú {nameOf(setting.limitDays)} po odoslaní hlásenia, aj keď ho nikto neuzavrel. Zvolený
-        čas vidia aj obyvatelia v texte o osobných údajoch. Rok bohato stačí na otázky k vybavenému hláseniu a čím menej
-        kontaktov máte, tým menej ich môže uniknúť.
-      </p>
     </Card>
   );
 }

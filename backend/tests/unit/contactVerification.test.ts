@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeVerificationTarget, VerificationCrypto } from '../../src/services/verification/verificationCrypto.js';
 import {
+  checkSevenSmsHealth,
   emailVerificationText,
   sendSevenSms,
   smsVerificationText,
@@ -68,5 +69,24 @@ describe('verification helpers', () => {
         { recipient: '+421905123456', code: '123456', locale: 'sk' },
       ),
     ).rejects.toThrow('SMS_GATEWAY_900');
+  });
+
+  it('checks seven.io gateway health via free /balance HTTP endpoint', async () => {
+    const cfg = { apiKey: 'test-key', from: 'Myslava', apiUrl: 'https://gateway.seven.io/api/sms' };
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ amount: 0.5, currency: 'EUR' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ amount: 0, currency: 'EUR' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify('900'), { status: 200 }))
+      .mockRejectedValueOnce(new TypeError('network down'));
+
+    expect(await checkSevenSmsHealth(cfg)).toEqual({ works: true, balance: 0.5, currency: 'EUR', error: null });
+    expect(await checkSevenSmsHealth(cfg)).toEqual({ works: false, balance: 0, currency: 'EUR', error: 'CREDIT' });
+    expect(await checkSevenSmsHealth(cfg)).toEqual({ works: false, balance: null, currency: 'EUR', error: 'AUTH' });
+    expect(await checkSevenSmsHealth(cfg)).toEqual({
+      works: false,
+      balance: null,
+      currency: 'EUR',
+      error: 'CONNECTION',
+    });
   });
 });

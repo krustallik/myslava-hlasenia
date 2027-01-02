@@ -62,6 +62,47 @@ export async function sendSevenSms(config: SmsConfig, request: Omit<CodeDelivery
   }
 }
 
+export interface SmsHealthResult {
+  works: boolean;
+  balance: number | null;
+  currency: string;
+  error: string | null;
+}
+
+/**
+ * Free HTTP health check against seven.io `/balance`: proves the API key is accepted and reads remaining credit.
+ */
+export async function checkSevenSmsHealth(config: SmsConfig): Promise<SmsHealthResult> {
+  const balanceUrl = config.apiUrl.replace(/\/sms\/?$/, '/balance');
+  try {
+    const response = await fetch(balanceUrl, {
+      method: 'GET',
+      headers: { 'X-Api-Key': config.apiKey, Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 401 || response.status === 403) {
+      return { works: false, balance: null, currency: 'EUR', error: 'AUTH' };
+    }
+    if (!response.ok) {
+      return { works: false, balance: null, currency: 'EUR', error: `HTTP_${response.status}` };
+    }
+    const payload = (await response.json()) as { amount?: unknown; currency?: unknown } | string | number;
+    if (typeof payload === 'object' && payload !== null && typeof payload.amount === 'number') {
+      const currency = typeof payload.currency === 'string' && payload.currency ? payload.currency : 'EUR';
+      if (payload.amount <= 0) {
+        return { works: false, balance: payload.amount, currency, error: 'CREDIT' };
+      }
+      return { works: true, balance: payload.amount, currency, error: null };
+    }
+    if (String(payload) === '900') {
+      return { works: false, balance: null, currency: 'EUR', error: 'AUTH' };
+    }
+    return { works: false, balance: null, currency: 'EUR', error: 'OTHER' };
+  } catch {
+    return { works: false, balance: null, currency: 'EUR', error: 'CONNECTION' };
+  }
+}
+
 /**
  * Hands OTP delivery to the separate mailer worker through Postgres so the HTTP backend keeps zero internet access.
  */
