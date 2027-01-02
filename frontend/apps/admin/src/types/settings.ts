@@ -15,9 +15,12 @@ export interface ContactChecks {
 export type MailState =
   { state: 'off' } | { state: 'works'; from: string } | { state: 'broken'; from: string; reason: string };
 
+export type SmsState = { state: 'off' } | { state: 'works'; from?: string };
+
 /** What holds for the whole office. */
 export interface OfficeSettings {
   retention: RetentionSetting;
   contactChecks: ContactChecks;
   mail: MailState;
+  sms?: SmsState;
 }

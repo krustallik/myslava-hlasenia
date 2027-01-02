@@ -25,6 +25,45 @@ export function sendReport({ fields, photos }: ReportToSend): Promise<Receipt> {
   return requestData<Receipt>('/reports', { method: 'POST', body: form }, SEND_TIMEOUT_MS);
 }
 
+export type VerificationChannel = 'email' | 'phone';
+
+export interface CodeRequestResult {
+  intentId: string;
+  expiresInSeconds: number;
+  retryAfterSeconds: number;
+}
+
+export interface CodeVerifyResult {
+  verificationToken: string;
+  expiresInSeconds: number;
+}
+
+export function requestContactCode(input: {
+  channel: VerificationChannel;
+  target: string;
+  intentId?: string;
+  locale: 'sk' | 'en';
+}): Promise<CodeRequestResult> {
+  return requestData<CodeRequestResult>('/contact-verification/request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export function verifyContactCode(input: {
+  channel: VerificationChannel;
+  target: string;
+  intentId: string;
+  code: string;
+}): Promise<CodeVerifyResult> {
+  return requestData<CodeVerifyResult>('/contact-verification/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
 export interface MyReport extends Position {
   number: number;
   kind: ReportKind;

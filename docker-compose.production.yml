@@ -85,7 +85,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_CA_FILE: ${SMTP_CA_FILE:+/mail-server-ca.pem}
       NODE_EXTRA_CA_CERTS: ${SMTP_CA_FILE:+/mail-server-ca.pem}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_FROM: ${SMS_FROM:-Myslava}
     volumes:
       - ${SMTP_CA_FILE:-/dev/null}:/mail-server-ca.pem:ro
     depends_on:

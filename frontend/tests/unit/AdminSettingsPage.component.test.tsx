@@ -98,15 +98,15 @@ describe('what an administrator sees', () => {
 });
 
 describe('what holds for the whole office', () => {
-  it('is whether the form checks the phone and the e-mail of a resident', async () => {
+  it('is whether the form verifies the phone and the e-mail of a resident with a code', async () => {
     const user = userEvent.setup();
     render(<AdminSettingsPage />);
     const form = await card('Formulár pre obyvateľov');
-    expect(form.getByRole('checkbox', { name: 'Kontrolovať e-mail' })).toHaveProperty('checked', true);
-    await user.click(form.getByRole('checkbox', { name: 'Kontrolovať telefónne číslo' }));
+    expect(form.getByRole('checkbox', { name: 'Overiť e-mail kódom' })).toHaveProperty('checked', true);
+    await user.click(form.getByRole('checkbox', { name: 'Overiť telefónne číslo SMS kódom' }));
     expect(api.setContactChecks).toHaveBeenCalledWith({ phone: false, email: true });
     expect((await form.findByRole('status')).textContent).toBe('Uložené.');
-    expect(form.getByRole('checkbox', { name: 'Kontrolovať telefónne číslo' })).toHaveProperty('checked', false);
+    expect(form.getByRole('checkbox', { name: 'Overiť telefónne číslo SMS kódom' })).toHaveProperty('checked', false);
   });
 
   it.each([

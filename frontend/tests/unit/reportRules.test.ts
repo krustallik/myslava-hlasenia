@@ -10,8 +10,9 @@ const GOOD: ReportValues = {
   consent: true,
 };
 
-const CHECKED = { phone: true, email: true };
-const errorsOf = (kind: ReportKind, values: ReportValues, checks = CHECKED) => findErrors(kind, values, checks);
+const NO_OTP = { phone: false, email: false };
+const errorsOf = (kind: ReportKind, values: ReportValues, checks = NO_OTP, verified = { phone: false, email: false }) =>
+  findErrors(kind, values, checks, verified);
 
 describe('findErrors', () => {
   it('accepts a form with a category, a contact and a consent', () => {
@@ -55,11 +56,12 @@ describe('findErrors', () => {
   it.each(['jana', 'jana@', 'jana@example', 'jana @example.test'])('refuses the e-mail %s', (email) =>
     expect(errorsOf('disorder', { ...GOOD, email })).toEqual({ email: 'email' }),
   );
-  it('leaves a contact alone when the office does not check it, one independent of the other', () => {
+  it('always checks phone and e-mail format and requires OTP verification when enabled', () => {
     const strange = { ...GOOD, phone: 'cez susedu', email: '' };
-    expect(errorsOf('disorder', strange, { phone: false, email: false })).toEqual({});
-    expect(errorsOf('disorder', strange, { phone: false, email: true })).toEqual({ email: 'email' });
-    expect(errorsOf('disorder', strange, { phone: true, email: false })).toEqual({ phone: 'phone' });
+    expect(errorsOf('disorder', strange, { phone: false, email: false })).toEqual({ phone: 'phone', email: 'email' });
+    expect(errorsOf('disorder', GOOD, { phone: true, email: false })).toEqual({ phone: 'phoneVerify' });
+    expect(errorsOf('disorder', GOOD, { phone: false, email: true })).toEqual({ email: 'emailVerify' });
+    expect(errorsOf('disorder', GOOD, { phone: true, email: true }, { phone: true, email: true })).toEqual({});
   });
   it('limits long texts', () => {
     expect(errorsOf('disorder', { ...GOOD, description: 'a'.repeat(2001), name: 'b'.repeat(121) })).toEqual({

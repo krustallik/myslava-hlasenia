@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { Router, type Request } from 'express';
 import { readReportInput, isTrackingToken } from '../domain/reportInput.js';
 import { isPeriod } from '../domain/reportRules.js';
@@ -8,10 +9,12 @@ import { getPublicPhoto, listPublicDisorders, listPublicLamps } from '../service
 import { getResidentPhoto, getResidentReport, withdrawConsent } from '../services/reports/residentReport.js';
 import { submitReport } from '../services/reports/submitReport.js';
 import { countVisit } from '../services/statistics.service.js';
+import type { ContactVerificationService } from '../services/verification/contactVerification.service.js';
 import { AppError } from '../utils/AppError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { isUuid } from '../utils/requestNumbers.js';
 import { sendPhoto } from '../utils/sendPhoto.js';
+import { createContactVerificationRouter } from './contactVerification.routes.js';
 
 /** The browser keeps the answer, but asks each time whether it still holds. */
 const ASK_AGAIN = 'no-cache';
@@ -33,8 +36,9 @@ function trackingToken(request: Request): string {
 }
 
 /** Everything a visitor without an account can do. */
-export function createPublicRouter(upload: ReportUpload): Router {
+export function createPublicRouter(upload: ReportUpload, verification: ContactVerificationService): Router {
   const router = Router();
+  router.use('/contact-verification', createContactVerificationRouter(verification));
 
   router.get(
     '/lamps',
@@ -71,7 +75,45 @@ export function createPublicRouter(upload: ReportUpload): Router {
     asyncHandler(async (request, response) => {
       const photos = await upload(request, response);
       const fields = (request.body ?? {}) as Record<string, unknown>;
-      const receipt = await submitReport(readReportInput(fields, await getContactChecks()), photos);
+      const input = readReportInput(fields);
+      const checks = await getContactChecks();
+      const verifyContacts = async (client: PoolClient) => {
+        if (checks.phone) {
+          const ok = await verification.consumeVerification(
+            {
+              channel: 'phone',
+              target: input.contact.phone,
+              intentId: typeof fields.phoneVerificationIntentId === 'string' ? fields.phoneVerificationIntentId : '',
+              verificationToken: typeof fields.phoneVerificationToken === 'string' ? fields.phoneVerificationToken : '',
+            },
+            client,
+          );
+          if (!ok) {
+            throw new AppError(400, 'Telefónne číslo musí byť overené SMS kódom.', {
+              code: 'PHONE_VERIFICATION_REQUIRED',
+              details: { field: 'phone' },
+            });
+          }
+        }
+        if (checks.email) {
+          const ok = await verification.consumeVerification(
+            {
+              channel: 'email',
+              target: input.contact.email,
+              intentId: typeof fields.emailVerificationIntentId === 'string' ? fields.emailVerificationIntentId : '',
+              verificationToken: typeof fields.emailVerificationToken === 'string' ? fields.emailVerificationToken : '',
+            },
+            client,
+          );
+          if (!ok) {
+            throw new AppError(400, 'E-mailová adresa musí byť overená kódom.', {
+              code: 'EMAIL_VERIFICATION_REQUIRED',
+              details: { field: 'email' },
+            });
+          }
+        }
+      };
+      const receipt = await submitReport(input, photos, verifyContacts);
       response.status(receipt.duplicate ? 200 : 201).json({ success: true, data: receipt });
     }),
   );

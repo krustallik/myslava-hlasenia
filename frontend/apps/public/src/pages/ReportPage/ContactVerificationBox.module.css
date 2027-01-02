@@ -1,0 +1,32 @@
+.box {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--color-hover-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 0.625rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.codeInput {
+  width: 9rem;
+  min-height: 2.875rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 0.5rem;
+  font-size: 1.125rem;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.verified {
+  color: #2e7d32;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
