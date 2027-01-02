@@ -63,9 +63,12 @@ export function createContactVerificationRouter(service: ContactVerificationServ
         case 'not_found':
           throw new AppError(410, 'Overenie vypršalo. Vyžiadajte si nový kód.', { code: 'OTP_EXPIRED' });
         case 'delivery_failed':
-          throw new AppError(503, 'Overovací kód sa nepodarilo odoslať. Skúste to znova.', {
+          response.status(503).json({
+            success: false,
+            message: 'Overovací kód sa nepodarilo odoslať. Skúste to znova.',
             code: 'OTP_DELIVERY_FAILED',
           });
+          return;
       }
     }),
   );

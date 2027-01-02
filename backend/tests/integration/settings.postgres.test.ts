@@ -80,6 +80,26 @@ describe.skipIf(!databaseTestsEnabled)('the check of contacts', () => {
     );
     expect(log.map(({ details }) => details)).toEqual([emailOnly, { phone: true, email: false }]);
   });
+
+  it('returns 503 OTP_DELIVERY_FAILED when sending a verification code fails', async () => {
+    await startApi({
+      verificationDelivery: {
+        async sendCode() {
+          throw new Error('SMS_GATEWAY_DOWN');
+        },
+      },
+    });
+    const { send } = await signedIn();
+    await send('PUT', '/settings/contact-checks', { phone: true, email: false });
+
+    const response = await fetch(`${baseUrl}/api/contact-verification/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'phone', target: '+421905123456', locale: 'sk' }),
+    });
+    expect(response.status).toBe(503);
+    expect(await jsonOf(response)).toMatchObject({ success: false, code: 'OTP_DELIVERY_FAILED' });
+  });
 });
 
 describe.skipIf(!databaseTestsEnabled)('the pages of an administrator', () => {

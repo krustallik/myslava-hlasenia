@@ -12,7 +12,7 @@ export interface Site {
   area: Area;
   /** Personal data is deleted `days` after a report is closed, and at the latest `limitDays` after it was sent. */
   retention: { days: number; limitDays: number };
-  /** What the office insists on; a contact it does not check may be anything, or missing. */
+  /** Which contacts require one-time OTP verification; format is always checked. */
   contactChecks: ContactChecks;
 }
 

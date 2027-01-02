@@ -88,6 +88,25 @@ describe('AdminLogsPage', () => {
           admin_username: 'op',
         },
         {
+          id: 7,
+          action: 'report_status_changed',
+          entity_type: 'report',
+          entity_id: 42,
+          details: null,
+          created_at: '2026-10-30T09:45:00Z',
+          admin_username: 'op',
+        },
+        {
+          id: 8,
+          action: 'import_confirmed',
+          entity_type: 'import_batch',
+          entity_id: 5,
+          entity_name: 'lampy.csv',
+          details: null,
+          created_at: '2026-10-30T09:50:00Z',
+          admin_username: 'op',
+        },
+        {
           id: 3,
           action: 'logout',
           entity_type: 'unknown',
@@ -97,7 +116,7 @@ describe('AdminLogsPage', () => {
           admin_username: 'op',
         },
       ],
-      total: 3,
+      total: 8,
       limit: 25,
       offset: 0,
     });
@@ -108,8 +127,13 @@ describe('AdminLogsPage', () => {
     expect(screen.getByText('future_action')).toBeTruthy();
     expect(screen.getByText('Účet #3')).toBeTruthy();
     expect(screen.getByText('Účet former.operator').closest('tr')?.textContent).toContain('Zmazanie účtu');
-    expect(screen.getByText('Zmena kontroly telefónu a e-mailu')).toBeTruthy();
-    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(screen.getByText('Zmena overenia telefónu a e-mailu')).toBeTruthy();
+    expect(screen.getByText('Nastavenia úradu')).toBeTruthy();
+    expect(screen.getByText('Zmena stavu hlásenia')).toBeTruthy();
+    expect(screen.getByText('Hlásenie č. 42')).toBeTruthy();
+    expect(screen.getByText('Spustenie hromadného importu')).toBeTruthy();
+    expect(screen.getByText('Import #5 · lampy.csv')).toBeTruthy();
+    expect(screen.getAllByText('—')).toHaveLength(1);
     api.getInventoryAuditLogs.mockResolvedValueOnce({
       items: [
         {
