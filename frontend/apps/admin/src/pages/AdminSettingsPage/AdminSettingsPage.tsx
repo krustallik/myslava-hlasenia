@@ -29,7 +29,7 @@ export function AdminSettingsPage() {
         <RequestError message={error} onRetry={reload} />
         {office && (
           <div className={styles.cards}>
-            <ContactChecksCard loaded={office.contactChecks} />
+            <ContactChecksCard loaded={office.contactChecks} mail={office.mail} sms={office.sms} />
             <MailCard mail={office.mail} />
             <RetentionCard loaded={office.retention} />
           </div>

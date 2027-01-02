@@ -3,7 +3,7 @@ import type { ContactChecks } from '../domain/reportInput.js';
 import { RETENTION_DAYS } from '../domain/reportRules.js';
 import { AppError } from '../utils/AppError.js';
 
-type SettingKey = 'personal_data_retention_days' | 'contact_checks' | 'mailer';
+type SettingKey = 'personal_data_retention_days' | 'contact_checks' | 'mailer' | 'sms';
 
 async function readSetting(key: SettingKey): Promise<unknown> {
   const { rows } = await pool.query<{ value: unknown }>('SELECT value FROM app_settings WHERE key = $1', [key]);
@@ -40,13 +40,29 @@ function readChecks(value: unknown): ContactChecks | null {
   return typeof phone === 'boolean' && typeof email === 'boolean' ? { phone, email } : null;
 }
 
-/** What the public form insists on. */
+/** Which contacts require one-time code verification (format is always checked). */
 export const getContactChecks = async (): Promise<ContactChecks> =>
-  readChecks(await readSetting('contact_checks')) ?? { phone: true, email: true };
+  readChecks(await readSetting('contact_checks')) ?? { phone: false, email: false };
 
 export async function setContactChecks(value: unknown): Promise<ContactChecks> {
   const checks = readChecks(value);
   if (!checks) throw new AppError(400, 'Neplatné nastavenie formulára');
   await saveSetting('contact_checks', checks);
   return checks;
+}
+
+export interface SmsGatewayState {
+  state: 'off' | 'works';
+  from?: string;
+}
+
+/** Whether the SMS verification gateway is configured and alive on the worker. */
+export async function getSmsState(): Promise<SmsGatewayState> {
+  const { rows } = await pool.query<{ value: { works?: boolean; from?: string }; alive: boolean }>(
+    `SELECT value, updated_at > NOW() - INTERVAL '3 minutes' AS alive
+       FROM app_settings
+      WHERE key = 'sms'`,
+  );
+  if (!rows[0] || !rows[0].alive || !rows[0].value.works) return { state: 'off' };
+  return { state: 'works', from: rows[0].value.from };
 }

@@ -55,7 +55,11 @@ const isTaken = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
 
 /** Stores the report, its photographs and the consent together, or nothing at all. */
-export async function submitReport(input: ReportInput, uploads: readonly Buffer[]): Promise<Receipt> {
+export async function submitReport(
+  input: ReportInput,
+  uploads: readonly Buffer[],
+  beforeInsert?: (client: PoolClient) => Promise<void>,
+): Promise<Receipt> {
   const token = linkToken(input.attemptId);
   const earlier = await findEarlier(input);
   if (earlier) return earlier;
@@ -64,6 +68,7 @@ export async function submitReport(input: ReportInput, uploads: readonly Buffer[
   const photos = await Promise.all(uploads.map(preparePhoto));
   try {
     return await inTransaction(pool, async (client) => {
+      if (beforeInsert) await beforeInsert(client);
       const place = await findPlace(client, input);
       const { rows } = await client.query<{ id: number }>(
         `INSERT INTO reports

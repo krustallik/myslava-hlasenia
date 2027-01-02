@@ -6,9 +6,8 @@ import { CONSENT_VERSIONS, isCategoryOf, isOneOf, REPORT_KINDS, type ReportKind 
 export const MAX_TEXT_LENGTH = 2000;
 const MAX_NAME_LENGTH = 120;
 const MAX_EMAIL_LENGTH = 254;
-const MAX_PHONE_LENGTH = 60;
 
-/** What the form insists on. The office may switch either check off. */
+/** Which contacts require one-time code (OTP) verification before submitting. Format is always checked. */
 export interface ContactChecks {
   phone: boolean;
   email: boolean;
@@ -22,7 +21,7 @@ export interface ReportInput {
   /** Of a disorder: the place chosen on the map. */
   position: Position | null;
   description: string | null;
-  contact: { name: string | null; phone: string | null; email: string | null };
+  contact: { name: string | null; phone: string; email: string };
   consentVersion: string;
   locale: 'sk' | 'en';
   /** The same for every attempt to send one form. */
@@ -77,13 +76,13 @@ function readLine(value: unknown, maxLength: number, field: string): string | nu
   return text || null;
 }
 
-function readContact(body: Record<string, unknown>, checks: ContactChecks): ReportInput['contact'] {
+function readContact(body: Record<string, unknown>): ReportInput['contact'] {
   const phone = normalizePhone(body.phone);
   const email = cleanText(body.email);
   return {
     name: readLine(body.name, MAX_NAME_LENGTH, 'name'),
-    phone: checks.phone ? need(phone, 'phone') : (phone ?? readLine(body.phone, MAX_PHONE_LENGTH, 'phone')),
-    email: checks.email ? need(isEmail(email) && email, 'email') : readLine(body.email, MAX_EMAIL_LENGTH, 'email'),
+    phone: need(phone, 'phone'),
+    email: need(isEmail(email) && email, 'email'),
   };
 }
 
@@ -94,7 +93,7 @@ function readPosition(body: Record<string, unknown>): Position {
 }
 
 /** Reads the fields of the public form; nothing in them is trusted. */
-export function readReportInput(body: Record<string, unknown>, checks: ContactChecks): ReportInput {
+export function readReportInput(body: Record<string, unknown>): ReportInput {
   const kind = body.kind;
   if (!isOneOf(REPORT_KINDS, kind)) throw new ReportInputError('kind');
   const category = body.category;
@@ -105,7 +104,7 @@ export function readReportInput(body: Record<string, unknown>, checks: ContactCh
   if (description.length > MAX_TEXT_LENGTH || (category === 'other' && !description)) {
     throw new ReportInputError('description');
   }
-  const contact = readContact(body, checks);
+  const contact = readContact(body);
 
   const consentVersion = body.consentVersion;
   if (typeof consentVersion !== 'string' || !consentVersion) throw new ReportInputError('consent');

@@ -592,14 +592,14 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         site: 'https://hlasenia.example.test',
       });
       expect(await mailer.work()).toBeNull();
-      const checks = await settings.setContactChecks({ phone: false, email: true });
+      expect(await settings.setContactChecks({ phone: false, email: true })).toEqual({ phone: false, email: true });
       expect(await accounts.savePreferences(firstAdminId!, { hidden: ['import'] })).toMatchObject({
         hidden: ['import'],
       });
       await statistics.countVisit();
       expect((await statistics.getStatistics('month')).months[11]).toMatchObject({ visits: 1 });
       const { number } = await submitting.submitReport(
-        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) }), checks),
+        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) })),
         [await phonePhoto(200, 100)],
       );
       const report = await reports.getReport(number);

@@ -6,6 +6,7 @@ import { createApp } from '../../src/app.js';
 vi.mock('../../src/services/appSettings.service.js', async (original) => ({
   ...(await original<object>()),
   getRetentionDays: () => Promise.resolve(180),
+  getContactChecks: () => Promise.resolve({ phone: false, email: false }),
 }));
 
 let server: Server | undefined;
