@@ -3,18 +3,32 @@ import { SaveOutcome } from '@admin/components/SaveOutcome/SaveOutcome';
 import { useInstantSave } from '@admin/hooks/useInstantSave';
 import { adminApi } from '@admin/services/adminApi';
 import shared from '@admin/styles/adminShared.module.css';
-import type { ContactChecks } from '@admin/types/settings';
+import type { ContactChecks, MailState, SmsState } from '@admin/types/settings';
 
 const CHECKS: ReadonlyArray<[check: keyof ContactChecks, name: string]> = [
-  ['phone', 'Kontrolovať telefónne číslo'],
-  ['email', 'Kontrolovať e-mail'],
+  ['phone', 'Overiť telefónne číslo SMS kódom'],
+  ['email', 'Overiť e-mail kódom'],
 ];
 
-/** Whether the public form takes only a real number and a real address. */
-export function ContactChecksCard({ loaded }: { loaded: ContactChecks }) {
+interface Props {
+  loaded: ContactChecks;
+  mail: MailState;
+  sms?: SmsState;
+}
+
+/** Whether the public form requires a one-time verification code for phone and/or e-mail. Format is always checked. */
+export function ContactChecksCard({ loaded, mail, sms }: Props) {
   const { value, change, outcome } = useInstantSave(loaded, adminApi.setContactChecks);
   return (
-    <Card title="Formulár pre obyvateľov">
+    <Card
+      title="Formulár pre obyvateľov"
+      help={
+        <p>
+          Telefónne číslo a e-mail sú vždy povinné a ich tvar sa kontroluje vždy. Tieto prepínače zapínajú dodatočné
+          overenie 6-miestnym kódom pred odoslaním hlásenia.
+        </p>
+      }
+    >
       {CHECKS.map(([check, name]) => (
         <label key={check} className={shared.checkboxRow}>
           <input
@@ -26,13 +40,12 @@ export function ContactChecksCard({ loaded }: { loaded: ContactChecks }) {
         </label>
       ))}
       <SaveOutcome outcome={outcome} />
-      <p className={shared.muted}>
-        Zapnuté: údaj je povinný a musí mať správny tvar. Či číslo alebo adresa naozaj existuje, stránka overiť nevie.
-      </p>
-      <p className={shared.muted}>
-        Vypnuté: obyvateľ môže pole nechať prázdne alebo doň napísať čokoľvek. Bez správneho e-mailu nedostane odkaz na
-        svoje hlásenie ani správu o jeho vybavení.
-      </p>
+      {value.phone && sms?.state !== 'works' && (
+        <p className={shared.error}>SMS brána momentálne nefunguje – SMS kódy nebudú odchádzať.</p>
+      )}
+      {value.email && mail.state !== 'works' && (
+        <p className={shared.error}>E-mailová schránka momentálne nefunguje – overovacie kódy na e-mail neodídu.</p>
+      )}
     </Card>
   );
 }

@@ -62,7 +62,8 @@ BEGIN
     'schema_migrations', 'light_points', 'admins', 'admin_refresh_sessions',
     'import_batches', 'admin_activity_logs', 'import_batch_rows',
     'inventory_audit_events', 'app_settings',
-    'reports', 'report_photos', 'report_events', 'report_emails', 'site_visits', 'admin_preferences'
+    'reports', 'report_photos', 'report_events', 'report_emails', 'site_visits', 'admin_preferences',
+    'contact_verification_challenges', 'contact_verification_rate_limits', 'contact_verification_deliveries'
   ] LOOP
     IF to_regclass(format('public.%I', relation_name)) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I OWNER TO myslava_migrator', relation_name);
@@ -154,6 +155,15 @@ BEGIN
   END IF;
   IF to_regclass('public.admin_preferences') IS NOT NULL THEN
     GRANT SELECT, INSERT, UPDATE ON TABLE public.admin_preferences TO myslava_runtime;
+  END IF;
+  IF to_regclass('public.contact_verification_challenges') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.contact_verification_challenges TO myslava_runtime;
+  END IF;
+  IF to_regclass('public.contact_verification_rate_limits') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.contact_verification_rate_limits TO myslava_runtime;
+  END IF;
+  IF to_regclass('public.contact_verification_deliveries') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.contact_verification_deliveries TO myslava_runtime;
   END IF;
 END
 $$;

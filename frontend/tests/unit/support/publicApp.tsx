@@ -38,7 +38,7 @@ export const TOKEN = 'made-by-the-server';
 export const SITE = {
   area: AREA,
   retention: { days: 730, limitDays: 730 },
-  contactChecks: { phone: true, email: true },
+  contactChecks: { phone: false, email: false },
 };
 
 export const json = (body: unknown, status = 200) =>

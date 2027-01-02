@@ -5,6 +5,7 @@ import { logAdminActivity } from '../services/adminActivity.service.js';
 import {
   getContactChecks,
   getRetentionDays,
+  getSmsState,
   setContactChecks,
   setRetentionDays,
 } from '../services/appSettings.service.js';
@@ -22,8 +23,13 @@ const retentionOf = (days: number) => {
 router.get(
   '/',
   asyncHandler(async (_request, response) => {
-    const [days, contactChecks, mail] = await Promise.all([getRetentionDays(), getContactChecks(), getMailState()]);
-    response.json({ success: true, data: { retention: retentionOf(days), contactChecks, mail } });
+    const [days, contactChecks, mail, sms] = await Promise.all([
+      getRetentionDays(),
+      getContactChecks(),
+      getMailState(),
+      getSmsState(),
+    ]);
+    response.json({ success: true, data: { retention: retentionOf(days), contactChecks, mail, sms } });
   }),
 );
 router.put(

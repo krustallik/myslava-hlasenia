@@ -153,7 +153,7 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
 
   it('runs canonical migrations and proves the three roles have distinct, restricted PostgreSQL identities', async () => {
     const ledger = await pools!.runtime.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
-    expect(ledger.rows.map((row) => row.version)).toEqual(['0001', '0002']);
+    expect(ledger.rows.map((row) => row.version)).toEqual(['0001', '0002', '0003']);
 
     const roleIdentities = await Promise.all([
       pools!.migration.query<{ current_user: string }>('SELECT current_user'),
@@ -592,14 +592,14 @@ describe.skipIf(!databaseTestsEnabled)('production database-role and first-admin
         site: 'https://hlasenia.example.test',
       });
       expect(await mailer.work()).toBeNull();
-      const checks = await settings.setContactChecks({ phone: false, email: true });
+      expect(await settings.setContactChecks({ phone: false, email: true })).toEqual({ phone: false, email: true });
       expect(await accounts.savePreferences(firstAdminId!, { hidden: ['import'] })).toMatchObject({
         hidden: ['import'],
       });
       await statistics.countVisit();
       expect((await statistics.getStatistics('month')).months[11]).toMatchObject({ visits: 1 });
       const { number } = await submitting.submitReport(
-        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) }), checks),
+        readReportInput(reportFields({ kind: 'lamp', category: 'not_lit', lightPointId: String(point.id) })),
         [await phonePhoto(200, 100)],
       );
       const report = await reports.getReport(number);
